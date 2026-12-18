@@ -74,8 +74,13 @@
     .hud { grid-template-columns:1fr auto; grid-template-areas:"btns btns" "hp timer" "prog prog" "season season"; gap:6px; }
     .right-hud { grid-area:btns; flex-wrap:nowrap; }
     .right-hud button { flex:1; font-size:13px; padding:7px 6px; }
-    #bagBtn:not([hidden]) + #mapBtn span { display:none; }   /* 버튼이 3개일 때는 '지도'로 줄임 */
-    .right-hud #bagBtn { flex:none; padding:7px 9px; }
+    #bagBtn:not([hidden]) + #mapBtn span, #dogamBtn:not([hidden]) + #mapBtn span { display:none; }   /* 키우기 버튼이 있을 때는 '지도'로 줄임 */
+    .right-hud #bagBtn, .right-hud #dogamBtn { flex:none; padding:7px 9px; }
+    #dogamBtn span { display:none; }   /* 좁은 화면: '도감'으로 줄임 */
+    .dogam-row { gap:8px; padding:7px 8px; margin-top:6px; }
+    .dogam-pic { width:40px; }
+    .dogam-info { font-size:12px; line-height:1.45; }
+    .dogam-name { font-size:14px; }
     .hp-wrap { grid-area:hp; gap:2px 4px; }   /* 장비가 많으면 아이콘만 다음 줄로 */
     .hp-bar { flex:none; width:64px; height:14px; }
     .hp-text { min-width:38px; font-size:14px; }
@@ -208,6 +213,18 @@
   .shop-row .info b { display:block; font-size:16px; color:var(--ink); }
   .shop-row button { white-space:nowrap; font-weight:800; }
   .bag-title { margin:14px 0 0; text-align:left; font-weight:800; }
+  /* 몬스터 도감 (키우기) */
+  .dogam-row { display:flex; gap:12px; align-items:flex-start; text-align:left; border:2px solid #e6dfd3; border-radius:14px; padding:10px 12px; margin-top:10px; }
+  .dogam-row.jelly { border-color:#d9b8ff; background:#faf5ff; }
+  .dogam-pic { flex:none; width:54px; padding-top:4px; filter:drop-shadow(0 2px 2px rgba(0,0,0,.25)); }
+  .dogam-row.jelly .dogam-pic { filter:drop-shadow(0 0 4px #ff6bd6); }
+  .dogam-pic svg { display:block; width:100%; height:auto; }
+  .dogam-info { flex:1; font-size:13px; line-height:1.55; color:var(--muted); word-break:keep-all; }
+  .dogam-info b { color:var(--ink); }
+  .dogam-name { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:2px; font-size:16px; font-weight:800; color:var(--ink); }
+  .dogam-kills { flex:none; padding:1px 8px; border-radius:10px; background:#f1ece3; font-size:12px; font-weight:800; color:var(--muted); }
+  .dogam-note { margin-top:3px; font-size:12px; }
+  #dogamModal .modal { padding-bottom:0; }
   .bag-empty { margin-top:8px; text-align:left; font-size:14px; color:var(--muted); }
   .shop-row.eat { width:100%; font-weight:400; cursor:pointer; background:#fff; box-shadow:none; white-space:normal; }
   .shop-row .pair { display:flex; gap:6px; }
@@ -501,6 +518,7 @@
       </div>
       <div class="right-hud">
         <button class="btn-primary" id="bagBtn" hidden>🎒 가방</button>
+        <button class="btn-primary" id="dogamBtn" hidden data-noi18n>📕 <span>몬스터 </span>도감</button>
         <button class="btn-teal" id="mapBtn">🗺️ <span>관광안내</span>지도</button>
         <button id="quitBtn">🚪 관광 끝내기</button>
       </div>
@@ -561,6 +579,15 @@
     <div class="stats" id="bagInfo"></div>
     <div id="bagList"></div>
     <div class="modal-actions"><button id="bagClose">닫기(Esc)</button></div>
+  </div>
+</div>
+<!-- 몬스터 도감 (키우기 모드): 글은 언어마다 renderDogam이 직접 씀 -->
+<div class="modal-bg" id="dogamModal" data-noi18n>
+  <div class="modal">
+    <h2 id="dogamTitle">📕 몬스터 도감</h2>
+    <div class="stats" id="dogamInfo"></div>
+    <div id="dogamList"></div>
+    <div class="modal-actions"><button id="dogamClose">닫기(Esc)</button></div>
   </div>
 </div>
 <div class="modal-bg" id="clockModal">
@@ -1351,7 +1378,7 @@ function attackMonster() {
   scene.appendChild(f); setTimeout(() => f.remove(), 800);
   m.el.classList.remove('hit'); void m.el.offsetWidth; m.el.classList.add('hit');
   if (m.hp > 0) return;
-  S.kills++;
+  S.kills++; S.monKills[m.kind] = (S.monKills[m.kind] || 0) + 1;   // 몬스터 도감에 보이는 종류별 처치 횟수
   const kind = MON_KINDS[m.kind];
   const coin = rpg() && Math.random() < kind.chance ? kind.coin : 0;   // 키우기: 종류마다 정해진 확률로 코인
   if (coin) { S.coins += coin; updateHud(); }
@@ -1535,6 +1562,7 @@ function startGame(dongIdx) {
     alwaysGreen: false,            // J키: 해안도로 신호를 초록불로 고정 (게임마다 꺼진 채 시작)
     coinCheats: 0,                 // P키: 누른 횟수 (한 번에 코인 +100, 점수 -1,000)
     revives: 0,                    // 모래시계로 부활한 횟수
+    monKills: {},                  // 키우기 몬스터 도감: 종류마다 처치한 횟수
     jelly: null,                   // 키우기 심해 협곡의 해파리 (처음 들어갈 때 생기고, 판이 끝날 때까지 남음)
     jump: null,                    // 진행 중인 점프
     erupt: false,                  // E키: 한라산 분출 모습 (그림만 바뀌고 점수·규칙에는 영향 없음)
@@ -1580,6 +1608,7 @@ function startGame(dongIdx) {
 
   S.char = { x: (dongIdx + 0.5) * DONG_W, y: 92 };
   $('#bagBtn').hidden = !rpg();
+  $('#dogamBtn').hidden = !rpg();   // 몬스터 도감도 키우기에서만
   $('#timer').classList.toggle('day', rpg());
   showScreen('gameScreen');
 
@@ -3563,6 +3592,7 @@ document.addEventListener('keydown', e => {
     if (open('quitModal')) $('#keepBtn').click();
     else if (open('clockModal')) $('#clockClose').click();
     else if (open('eatModal')) $('#eatNo').click();
+    else if (open('dogamModal')) $('#dogamClose').click();
     else if (open('bagModal')) $('#bagClose').click();
     else if (open('mapModal')) $('#mapClose').click();
     else if (open('shopModal')) $('#shopClose').click();
@@ -4157,6 +4187,62 @@ function warmTick(dt) {
 }
 $('#bagBtn').onclick = openBag;
 $('#bagClose').onclick = closeBag;
+
+/* ---------------- 몬스터 도감 (키우기): 보는 동안 게임이 멈춤. 공격력·체력·보상은 MON_KINDS·해파리 값에서 바로 가져와 늘 실제와 같음 ---------------- */
+// 언어마다 글을 직접 만들어 넣음 (창 전체가 data-noi18n이라 번역 장치를 거치지 않음)
+const DOGAM = [
+  { kind: 'white', name: ['흰 휴지조각', 'White Tissue Scrap'], where: ['제주시 중산간 · 2마리', 'Jeju-si Highlands · 2'],
+    note: ['누군가 버린 휴지예요. 느리게 아무 방향으로나 돌아다녀요.', 'Tissue someone littered. It wanders slowly in any direction.'] },
+  { kind: 'blue', name: ['파란 휴지조각', 'Blue Tissue Scrap'], where: ['서귀포 중산간 · 2마리', 'Seogwipo Highlands · 2'],
+    note: ['흰 휴지조각보다 2배 아파요.', 'Hits twice as hard as a White Tissue Scrap.'] },
+  { kind: 'green', name: ['초록 휴지조각', 'Green Tissue Scrap'], where: ['서귀포 중산간 1 · 중문 입구 2 · 제주물류터널 2', 'Seogwipo Highlands 1 · Jungmun Entrance 2 · Logistics Tunnel 2'],
+    note: ['파란 휴지조각보다 2배 더 아파요.', 'Hits twice as hard as a Blue Tissue Scrap.'] },
+  { kind: 'can', name: ['찌그러진 캔', 'Crushed Can'], where: ['중문 입구 1 · 제주물류터널 2', 'Jungmun Entrance 1 · Logistics Tunnel 2'],
+    note: ['체력이 2배라서 여러 번 주워야 해요.', 'It has double HP, so it takes more hits.'] },
+  { kind: 'leaf', name: ['낙엽', 'Fallen Leaf'], where: ['붉은오름 · 가을에만 · 2장', 'Bulgeun Oreum · Autumn only · 2'],
+    note: ['스스로 움직이지 않고, 들어올 때마다 무작위 자리에 쌓여요.', "It never moves, and piles up in a random spot each time you enter."] },
+  { kind: 'jelly', name: ['해파리', 'Jellyfish'], where: ['심해 협곡 · 1마리', 'Deep-Sea Canyon · 1'],
+    note: ['협곡 안에서만 느리게 쫓아와요. 비밀 바다로 나갔다 와도 그 자리에 있어요.', 'It slowly chases you, but only inside the canyon. It stays put even if you leave and come back.'] },
+];
+function dogamRow(d, en) {
+  const t = (ko, e) => en ? e : ko, jelly = d.kind === 'jelly', k = jelly ? null : MON_KINDS[d.kind];
+  const base = jelly ? JELLY_DMG : k.dmg, guard = monGuard(), dmg = Math.max(0, base - guard);
+  const hurt = `❤️ -${base}%` + (guard ? ` <small>(${t('장갑 덕분에', 'with gloves')} -${dmg}%)</small>` : '');
+  const how = jelly ? t('닿으면 (멀리서는 공격하지 않음)', 'on touch (no ranged attack)')
+    : t(`가까이 있으면 ${MON_EVERY}초마다 던짐`, `throws every ${MON_EVERY}s when you're close`);
+  const move = jelly ? t('아이 기본 속도의 50%로 쫓아옴', 'chases at 50% of your base speed')
+    : k.still ? t('움직이지 않음', "doesn't move") : t('느리게 돌아다님', 'wanders slowly');
+  const hp = jelly ? t('처치할 수 없어요 (공격해도 0%)', "can't be defeated (attacks do 0%)") : `${k.hp || 100}%`;
+  const coin = jelly ? '—' : k.coin && k.chance ? t(`${k.chance * 100}% 확률로 ${k.coin}코인`, `${k.chance * 100}% chance of ${k.coin} coin${k.coin > 1 ? 's' : ''}`) : t('코인 없음', 'no coins');
+  const exp = jelly ? '—' : Array.isArray(k.exp) ? t(`${k.exp[0]}~${k.exp[1]} (무작위)`, `${k.exp[0]}–${k.exp[1]} (random)`) : k.exp;
+  const kills = jelly ? t('처치 불가', 'Undefeatable') : t(`처치 ${S.monKills[d.kind] || 0}번`, `Defeated ${S.monKills[d.kind] || 0}`);
+  const line = (label, v) => `<div><b>${label}</b> ${v}</div>`;
+  return `<div class="dogam-row${jelly ? ' jelly' : ''}"><div class="dogam-pic">${jelly ? JELLY_SVG : k.svg}</div><div class="dogam-info">`
+    + `<div class="dogam-name">${t(d.name[0], d.name[1])}<span class="dogam-kills">${kills}</span></div>`
+    + line(t('📍 나오는 곳', '📍 Found in'), t(d.where[0], d.where[1]))
+    + line(t('💥 공격력', '💥 Attack'), `${hurt} · ${how}`)
+    + line(t('🛡️ 체력', '🛡️ HP'), hp)
+    + line(t('🚶 움직임', '🚶 Movement'), move)
+    + line(t('🎁 처치 보상', '🎁 Reward'), jelly ? t('없음', 'none') : `${coin} · ${t('경험치', 'EXP')} ${exp}`)
+    + `<div class="dogam-note">${t(d.note[0], d.note[1])}</div></div></div>`;
+}
+function renderDogam() {
+  const en = I18N.lang === 'en';
+  $('#dogamTitle').textContent = en ? '📕 Monster Guide' : '📕 몬스터 도감';
+  $('#dogamInfo').innerHTML = en
+    ? `Monsters you meet in Grow mode. Press X(ㅌ) or the Attack button near one to pick it up.<br><small>The game is paused while you read</small>`
+    : `키우기 모드에서 만나는 몬스터들이에요. 가까이 가서 X(ㅌ) 키나 공격 버튼으로 주워요.<br><small>도감을 보는 동안에는 시간이 멈춰요</small>`;
+  $('#dogamList').innerHTML = DOGAM.map(d => dogamRow(d, en)).join('');
+  $('#dogamClose').textContent = en ? 'Close (Esc)' : '닫기(Esc)';
+}
+function openDogam() {
+  if (!rpg() || !canPlay()) return;
+  S.paused = true; held.clear();
+  renderDogam(); openModal('dogamModal');
+}
+function closeDogam() { closeModal('dogamModal'); S.paused = false; }
+$('#dogamBtn').onclick = openDogam;
+$('#dogamClose').onclick = closeDogam;
 $('#eatYes').onclick = eat;
 $('#eatNo').onclick = () => { eating = null; closeModal('eatModal'); };
 
@@ -4725,7 +4811,7 @@ const REVIVE_EXP = 5, REVIVE_SCORE = 300;   // 부활할 때마다 경험치 -5(
 function canRevive(type, reason) { return rpg() && (S.food.glass || 0) > 0 && (type === 'draw' || reason === 'flood' || reason === 'wave'); }
 function revive() {
   S.food.glass--; S.revives = (S.revives || 0) + 1;
-  ['mapModal', 'shopModal', 'bagModal', 'clockModal', 'eatModal', 'quitModal'].forEach(closeModal);
+  ['mapModal', 'shopModal', 'bagModal', 'dogamModal', 'clockModal', 'eatModal', 'quitModal'].forEach(closeModal);
   S.paused = false; S.danger = null; S.jump = null; S.hp = 50;   // 레벨·장비·음식·코인은 모두 그대로
   S.exp = Math.max(0, S.exp - REVIVE_EXP);
   changeStage(0, S.startDong);   // 처음에 고른 동네로
@@ -4738,7 +4824,7 @@ function end(type, reason) {
   if (canRevive(type, reason)) { revive(); return; }
   const duringQuiz = S.inQuiz;
   S.running = false; S.paused = false; S.inQuiz = false; S.target = null;
-  ['mapModal', 'shopModal', 'bagModal', 'clockModal', 'eatModal', 'quitModal'].forEach(closeModal); closeModal('quizModal');
+  ['mapModal', 'shopModal', 'bagModal', 'dogamModal', 'clockModal', 'eatModal', 'quitModal'].forEach(closeModal); closeModal('quizModal');
   const special = {
     jaywalk: { icon: '🚸', msg: '무단횡단은 NO NO! 교통안전을 준수해주세요.' },
     signal:  { icon: '🚲', msg: '신호 위반은 NO NO! 자전거는 빨간불일 때만 횡단보도를 건너요.' },
@@ -5588,6 +5674,7 @@ function setLang(lang) {
   $('#howtoBtn').textContent = $('#howto').hidden ? '📖 게임 방법' : '📖 게임 방법 닫기';
   $('#cheatBtn').textContent = $('#cheats').hidden ? '🎮 치트키 설명' : '🎮 치트키 설명 닫기';
   $('#langBtn').textContent = lang === 'en' ? '🌐 한글로 번역(KOR)' : '🌐 영어로 번역(ENG)';
+  $('#dogamBtn').innerHTML = lang === 'en' ? '📕 <span>Monster </span>Guide' : '📕 <span>몬스터 </span>도감';   // 도감 버튼은 번역 장치 대신 직접 바꿈
 }
 $('#langBtn').onclick = () => setLang(I18N.lang === 'en' ? 'ko' : 'en');
 </script>
