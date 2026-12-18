@@ -92,6 +92,7 @@
   /* 장면 */
   .scene { position:relative; width:100%; height:clamp(320px,60vh,600px); border-radius:18px; overflow:hidden;
            cursor:pointer; user-select:none; -webkit-user-select:none; box-shadow:0 4px 14px rgba(0,0,0,.12); }
+  .scene.low-hp { box-shadow:0 0 0 5px #ff8a1f, 0 4px 14px rgba(0,0,0,.12); }   /* 키우기: 체력 10% 이하일 때 주황 테두리 */
   .scene, button { touch-action:manipulation; }   /* 휴대전화에서 연달아 눌러도 화면이 확대되지 않게 */
   .sky { position:absolute; left:0; top:0; right:0; height:28%; overflow:hidden; }
   .key-note, #clockModal.by-key #clockClose { display:none; }   /* T키로 연 시계는 닫기 버튼 대신 안내만 보임 */
@@ -1289,7 +1290,9 @@ function attackMonster() {
 }
 
 const BEE_FLY = 0.5;   // 벌떼가 나무 둘레를 나는 시간(초)
+function beeQuiet() { return rpg() && season().id === 'winter'; }   // 키우기의 겨울: 벌들이 둔해져서 벌집 나무도 보통 나무와 같음
 function beeSwarm(tree) {
+  if (beeQuiet()) { showBubble('🌳 지나갈 수 없습니다', ''); return; }
   if (S.job === 'beekeeper') {   // 양봉업자: 벌들과 원래 친구라 아무 일도 없음
     showBubble('🐝 벌들이 반갑게 인사해요', '양봉업자에게 벌떼는 친구예요. 아무 피해도 없어요!');
     return;
@@ -1305,6 +1308,7 @@ function beeSwarm(tree) {
 // 그 전에 다른 스테이지로 빠져나가면 changeStage가 S.bees를 지워서 아무 일도 없음
 function beeTick(dt) {
   if (!S.bees) return;
+  if (beeQuiet()) { S.bees.el.remove(); S.bees = null; return; }   // 날던 중에 겨울이 되면 벌떼가 그냥 돌아감 (피해 없음)
   S.bees.t += dt;
   if (S.bees.t < BEE_FLY) return;
   S.bees.el.remove(); S.bees = null;
@@ -4111,6 +4115,7 @@ function updateHud() {
   $('#hpFill').style.width = S.hp + '%';
   $('#hpFill').style.backgroundColor = S.hp <= 33 ? '#e04848' : S.hp <= 66 ? '#f5c518' : '#35b35a';   // 33% 이하 빨강 · 66% 이하 노랑 · 그 위 초록
   setHTML($('#hpText'), S.hp + '%');
+  scene.classList.toggle('low-hp', rpg() && S.hp <= 10);   // 키우기: 체력이 10% 이하면 게임 화면 테두리가 주황색 (회복하거나 새 게임이면 원래대로)
   setHTML($('#hpHeart'), isNative() ? '🧡' : '❤️');   // 제주 토박이는 주황색 하트
   $('#level').hidden = !rpg();
   if (rpg()) {   // 배경의 진한 부분이 다음 레벨까지 모은 경험치
