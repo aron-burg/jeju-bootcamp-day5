@@ -123,6 +123,8 @@
   .item.tree:hover { transform:translate(-50%,-50%) scale(1.05); }
   .item.bld { font-size:clamp(40px,5.6vw,52px); }   /* 1스테이지 건물 */
   .item.bld:hover { transform:translate(-50%,-50%) scale(1.05); }
+  .item.ladder { text-align:center; }
+  .item.ladder svg { display:block; width:1.15em; height:auto; margin:0 auto; }   /* 중산간 물류창고 사다리 */
   .item.npc { font-size:clamp(48px,7vw,64px); text-align:center; }   /* 해녀 할망 */
   .item.npc:hover { transform:translate(-50%,-50%) scale(1.08); }
   .npc-name { display:block; font-size:12px; font-weight:800; color:#fff; background:rgba(0,40,80,.6); border-radius:8px;
@@ -646,6 +648,8 @@ const STAGES = [
     decor:[], items:[] },   // 배와 파도는 artBeach에서 그림. 배는 그림일 뿐 (비밀 바다로 가지 않음)
   // 중문 입구 오른쪽 (키우기 모드에만): 도시와 시골이 섞인 곳
   { name:'서귀포 시내', icon:'🏙️', label:'9', ground:'transparent', art:'seogwipo', decor:[], items:[] },
+  // 비밀 공간 3-3·5-3 물류창고 (키우기에만): 제주시·서귀포 중산간 상점 오른쪽의 사다리로 내려감. 상점의 일부라 밤과 아침에는 닫힘. 지도·진행도에는 없음
+  { name:'물류창고', icon:'📦', label:'3-3', secret:true, ground:'transparent', art:'warehouse', decor:[], items:[] },
 ];
 const SEA2 = 5;                        // 비밀 스테이지 2-1 번호
 const BOAT = { x: 20, y: 38 };         // 김녕 바닷가 배(⛵) 위치
@@ -691,9 +695,13 @@ const SHOP = 7;   // 비밀 스테이지 1-1 상점 번호
 const SHOP_DONG = 1;                   // 상점이 있는 동 (연동)
 const MID_SHOP = { x: 13, y: 38 }, MID_DOOR = { x: 13, y: 52 };   // 키우기: 중산간의 공개 상점(3-2)과 그 앞. 안은 비밀 상점과 같은 곳을 씀
 const SHOP_IN = { x: 13, y: 76 };      // 상점 안 출입문 앞
-function floorTop() { return S.stage === CABIN || S.stage === SHOP ? 64 : 32; }   // 걸을 수 있는 맨 위 높이(y %): 실내는 바닥만
+function floorTop() { return S.stage === CABIN || S.stage === SHOP || S.stage === WARE ? 64 : 32; }   // 걸을 수 있는 맨 위 높이(y %): 실내는 바닥만
 const CABIN_DOOR = { x: 85, y: 48 };   // 중산간 마구간 문 앞 (장면 기준 %)
 const CABIN_IN = { x: 13, y: 76 };     // 오두막 안 출입문 앞
+// 물류창고: 중산간 상점 오른쪽의 사다리와 그 앞, 창고 안 사다리 앞. 어둠 때문에 30초마다 체력 -5% 또는 -10% (체력 10% 이하면 줄지 않음)
+const WARE = 13, WARE_LADDER = { x: 24, y: 41 }, WARE_DOOR = { x: 24, y: 52 }, WARE_IN = { x: 13, y: 78 };
+const WARE_NAMES = { 2: '3-3. 제주시 물류창고', [SEO]: '5-3. 서귀포 물류창고' };
+const WARE_DARK = [5, 10], WARE_SAFE_HP = 10;
 
 const QUIZ = [
   { q: '해녀들이 불을 쬐며 몸을 녹이던 쉼터는?', opts: ['불턱', '테왁', '돌담', '억새'], answer: '불턱' },
@@ -792,8 +800,8 @@ function nightTick() {   // 밤이 시작되는 순간 한 번 알림
   }
   if (S.nightWarned || !isNight()) return;
   S.nightWarned = true;
-  const out = rpg() && S.stage === SHOP;   // 키우기: 상점 안에서 밤이 되면 들어왔던 곳으로 내보냄
-  if (out) { closeModal('shopModal'); exitShop(); if (!S.running) return; }
+  const out = rpg() && (S.stage === SHOP || S.stage === WARE);   // 키우기: 상점·물류창고 안에서 밤이 되면 들어왔던 곳으로 내보냄
+  if (out) { closeModal('shopModal'); if (S.stage === WARE) exitWare(); else exitShop(); if (!S.running) return; }
   showBubble(out ? '🌙 밤이 되어 상점이 문을 닫았어요' : rpg() ? '🌙 밤이 되었어요! 더 추워져요' : '🌙 밤이 다가와요! 점점 추워져요', (out ? '상점 밖으로 나왔어요. 낮이 되면 다시 열어요.<br>' : rpg() ? '상점은 모두 문을 닫았어요.<br>' : '') + '이제 중산간·한라산의 추위 피해가 2배가 돼요.' +
     (raining(3) ? '<br>한라산에는 비 대신 눈보라가 몰아쳐요 🌨️' : ''));
 }
@@ -1105,7 +1113,7 @@ function minOf(arr) { return arr.length ? Math.min(...arr) : Infinity; }
 function placeTrees() {
   const W = scene.clientWidth, H = scene.clientHeight, R = treeR();
   const ws = WALLS[2];
-  const avoid = [...S.stages[2].items, { x: 50, y: 88 }, CABIN_DOOR, ...(rpg() ? [MID_SHOP, MID_DOOR] : []),
+  const avoid = [...S.stages[2].items, { x: 50, y: 88 }, CABIN_DOOR, ...(rpg() ? [MID_SHOP, MID_DOOR, WARE_LADDER, WARE_DOOR] : []),
     ...ws.flatMap(w => w.stairs.flatMap(x => [{ x, y: w.y0 - WALL_GAP }, { x, y: w.y1 + WALL_GAP }]))];   // 등산로 앞을 막지 않게
   const pick = () => placeSpots(5, () => ({ x0: 12, x1: 88, y0: 42, y1: 88 }), (p, out) => rpg() && p.x < 27 && p.y < 60 || nearSign(2, p, 8) ? -1e4 : Math.min(   // 키우기: 중산간 상점 둘레는 비움
    
@@ -1186,7 +1194,7 @@ function monKinds(s) {   // 그 지역에 나오는 몬스터들
 function placeMonsters(s) {
   const trees = s === 2 ? S.trees : [];
   const W = scene.clientWidth, H = scene.clientHeight, R = treeR();
-  const arrive = s === JUNGMUN ? [ARRIVE[s]] : [{ x: 50, y: 88 }, CABIN_DOOR, ...(rpg() ? [MID_DOOR] : [])];
+  const arrive = s === JUNGMUN ? [ARRIVE[s]] : [{ x: 50, y: 88 }, CABIN_DOOR, ...(rpg() ? [MID_DOOR, WARE_DOOR] : [])];
   const kinds = monKinds(s);
   return placeSpots(kinds.length, () => ({ x0: 5, x1: 95, y0: 36, y1: 94 }), (p, out) => Math.min(
     ...(WALLS[s] || []).map(w => Math.max(w.y0 - p.y, p.y - w.y1) * H / 100 - 24),
@@ -1411,7 +1419,7 @@ function startGame(dongIdx) {
     jump: null,                    // 진행 중인 점프
     erupt: false,                  // E키: 한라산 분출 모습 (그림만 바뀌고 점수·규칙에는 영향 없음)
     coins: 0, bought: {}, sold: {}, buys: 0, gloveDay: -1,   // 코인, 지금 가진 물건, 판 물건, 점수가 되는 구매 횟수 (한 게임 동안만)
-    clock: 0, kills: 0, scored: {}, food: {}, warmT: 0, shopFrom: 0, cabinFrom: 2, benchT: -1, shopArmed: true, shopShut: false, shopWarned: false, level: 1, exp: 0,   // 흐른 시간, 주운 몬스터 수, 점수에 넣은 상품 / 키우기: 음식 개수, 몸국 효과가 남은 시간, 들어온 상점
+    clock: 0, kills: 0, scored: {}, food: {}, warmT: 0, shopFrom: 0, cabinFrom: 2, wareFrom: 2, benchT: -1, shopArmed: true, shopShut: false, shopWarned: false, level: 1, exp: 0,   // 흐른 시간, 주운 몬스터 수, 점수에 넣은 상품 / 키우기: 음식 개수, 몸국 효과가 남은 시간, 들어온 상점
     talkDone: false,               // 해녀와의 대화 5번을 마쳤는지 (S.talk은 바다에 들어갈 때마다 0이 되므로 따로 기억)
     cheated: false,                // V키 두 번으로 건너뛰었는지 (점수 0점)
     bees: null,                    // 나무 둘레를 날고 있는 벌떼
@@ -2767,6 +2775,60 @@ function artShop() {
   </svg>`;
 }
 
+// 물류창고 안 (키우기): 어두운 콘크리트 창고, 왼쪽 위 뚜껑 구멍으로 올라가는 사다리, 박스가 쌓인 철제 선반, 바닥 팔레트(코인 3개 진열), 흐린 전구
+function artWarehouse() {
+  const box = (x, y, w, h, i) => {   // 골판지 상자: 앞면, 윗면, 테이프, 송장
+    const c = ['#a8763f', '#94673a', '#b98a52', '#8a5e33'][i % 4];
+    return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" stroke="#4a3018" stroke-width="1.5"/><rect x="${x}" y="${y}" width="${w}" height="${h * .12}" fill="#000" opacity=".18"/>`
+      + `<rect x="${x + w * .44}" y="${y}" width="${w * .12}" height="${h}" fill="#d8b67a" opacity=".55"/>`
+      + (i % 3 === 0 ? `<rect x="${x + w * .12}" y="${y + h * .5}" width="${w * .26}" height="${h * .22}" fill="#eee6d3" opacity=".8"/>` : '')
+      + (i % 4 === 1 ? `<text x="${x + w * .72}" y="${y + h * .72}" font-size="${h * .3}" text-anchor="middle" fill="#5a3a1a" opacity=".55">↑↑</text>` : '');
+  };
+  let racks = '';
+  [[215, 470], [560, 905]].forEach(([x0, x1], r) => {   // 철제 선반 두 개, 선반마다 3단
+    racks += `<rect x="${x0}" y="70" width="10" height="392" fill="#4b5157"/><rect x="${x1 - 10}" y="70" width="10" height="392" fill="#4b5157"/>`;
+    [150, 260, 370].forEach((y, k) => {
+      let x = x0 + 14, i = r * 20 + k * 5;
+      while (x < x1 - 60) { const w = 46 + prand(i + 23000) * 40, h = 44 + prand(i + 23100) * 46; if (x + w > x1 - 14) break; racks += box(x, y - h, w, h, i); x += w + 6 + prand(i + 23200) * 10; i++; }
+      racks += `<rect x="${x0}" y="${y}" width="${x1 - x0}" height="9" fill="#e07b22"/><rect x="${x0}" y="${y + 9}" width="${x1 - x0}" height="3" fill="#000" opacity=".35"/>`;
+    });
+  });
+  let stack = '';   // 바닥에 쌓은 상자 더미 (오른쪽 앞)
+  [[880, 470, 90, 70], [890, 400, 72, 70], [905, 336, 56, 64], [790, 480, 80, 62]].forEach(([x, y, w, h], i) => { stack += box(x, y, w, h, i + 50); });
+  let floor = '';
+  for (let i = 0; i < 9; i++) floor += `<path d="M${i * 125} 462 L${i * 125 - 160 + i * 20} 720" stroke="#000" stroke-width="2" opacity=".18"/>`;
+  return `
+  <svg class="art" viewBox="0 0 1000 720" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="wWall" x2="0" y2="1"><stop offset="0" stop-color="#1c1f23"/><stop offset="1" stop-color="#2d3136"/></linearGradient>
+      <linearGradient id="wFloor" x2="0" y2="1"><stop offset="0" stop-color="#3a3c3e"/><stop offset="1" stop-color="#232425"/></linearGradient>
+      <radialGradient id="wBulb"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".55"/><stop offset=".5" stop-color="#ffd27a" stop-opacity=".18"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
+      <linearGradient id="wShaft" x2="0" y2="1"><stop offset="0" stop-color="#cfe6ff" stop-opacity=".55"/><stop offset="1" stop-color="#cfe6ff" stop-opacity="0"/></linearGradient>
+      <radialGradient id="wVignette" cx=".5" cy=".45" r=".75"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".75"/></radialGradient>
+    </defs>
+    <rect width="1000" height="462" fill="url(#wWall)"/>
+    ${[0, 1, 2, 3, 4, 5, 6].map(i => `<rect x="${i * 150 - 10}" y="0" width="150" height="462" fill="none" stroke="#000" stroke-width="2" opacity=".25"/>`).join('')}
+    <rect width="1000" height="34" fill="#111315"/>${[120, 380, 640, 900].map(x => `<rect x="${x}" y="30" width="60" height="8" fill="#3c4045"/>`).join('')}
+    <rect y="462" width="1000" height="258" fill="url(#wFloor)"/>${floor}
+    <path d="M0 462 H1000" stroke="#e0b020" stroke-width="6" stroke-dasharray="40 30" opacity=".55"/>
+    <!-- 왼쪽: 천장 뚜껑 구멍과 사다리 (위로 올라가면 중산간) -->
+    <rect x="38" y="0" width="134" height="26" fill="#0a0b0c"/><rect x="44" y="0" width="122" height="20" fill="#9cc4e8" opacity=".75"/>
+    <path d="M44 20 L166 20 L230 470 L-20 470 Z" fill="url(#wShaft)" opacity=".55"/>
+    <path d="M70 20 L60 462 M140 20 L150 462" stroke="#8a5a30" stroke-width="9" stroke-linecap="round"/><path d="M70 20 L60 462" stroke="#b8834e" stroke-width="3"/>
+    ${Array.from({ length: 11 }, (_, i) => { const y = 52 + i * 40, k = y / 462; return `<path d="M${(70 - 10 * k).toFixed(1)} ${y} H${(140 + 10 * k).toFixed(1)}" stroke="#6e4524" stroke-width="7" stroke-linecap="round"/>`; }).join('')}
+    <!-- 선반과 상자 -->
+    ${racks}${stack}
+    <!-- 바닥 팔레트: 코인 3개가 놓인 자리 -->
+    <rect x="330" y="588" width="420" height="16" rx="2" fill="#8a6236"/><rect x="330" y="604" width="420" height="10" fill="#5a3d1f"/>
+    ${[340, 530, 720].map(x => `<rect x="${x}" y="604" width="22" height="22" fill="#6e4b28"/>`).join('')}
+    <rect x="330" y="588" width="420" height="4" fill="#c09060" opacity=".6"/>
+    <!-- 흐린 전구 -->
+    <line x1="520" y1="34" x2="520" y2="92" stroke="#222" stroke-width="2"/><path d="M506 92 h28 l-6 12 h-16 Z" fill="#2c2f33"/><circle cx="520" cy="112" r="10" fill="#ffe08a"/>
+    <ellipse cx="520" cy="230" rx="260" ry="230" fill="url(#wBulb)"/>
+    <rect width="1000" height="720" fill="url(#wVignette)"/>
+  </svg>`;
+}
+
 // 라산이네 오두막 안: 통나무 벽, 마루, 왼쪽 출입문, 창문, 벽난로, 침대, 탁자
 function artCabin() {
   let planks = '';
@@ -2929,7 +2991,7 @@ function renderStage() {
   scene.appendChild(sky);
   const orbit = document.createElement('div'); orbit.className = 'orbit'; orbit.appendChild(sun); scene.appendChild(orbit);   // 햇무리가 하늘 아래쪽에서 잘리지 않게 따로 둠
   if (s === 0) scene.insertAdjacentHTML('beforeend', artSkyline());   // 도시 풍경 (하늘 앞, 땅 뒤)
-  if (st.art) scene.insertAdjacentHTML('beforeend', { pasture: artPasture, country: artCountry, orchard: artOrchard, seogwipo: artSeogwipo, halla: artHalla, cabin: artCabin, undersea: artUndersea, deep: artDeep, shop: artShop }[st.art]() + ([JUNGMUN, NAMWON, SEOGWIPO].includes(s) ? artCityLights() : ''));
+  if (st.art) scene.insertAdjacentHTML('beforeend', { pasture: artPasture, country: artCountry, orchard: artOrchard, seogwipo: artSeogwipo, halla: artHalla, cabin: artCabin, undersea: artUndersea, deep: artDeep, shop: artShop, warehouse: artWarehouse }[st.art]() + ([JUNGMUN, NAMWON, SEOGWIPO].includes(s) ? artCityLights() : ''));
 
   if (s === 3) paintPics(drawHalla());
   if (s === SEOGWIPO) paintPics(drawFarHalla());
@@ -2961,6 +3023,21 @@ function renderStage() {
     el.style.left = MID_SHOP.x + '%'; el.style.top = MID_SHOP.y + '%';
     el.onclick = e => { e.stopPropagation(); if (!S.running || S.paused || S.inQuiz) return; setTarget(MID_DOOR.x, MID_DOOR.y, { action: () => enterShop(s) }); };
     scene.appendChild(el);
+    // 상점 오른쪽: 땅속 물류창고로 내려가는 사다리 (구멍 속으로 꽂힌 나무 사다리)
+    const ld = document.createElement('div'); ld.className = 'item bld ladder'; ld.title = '물류창고로 내려가는 사다리';
+    ld.innerHTML = `<svg viewBox="0 0 60 70" aria-hidden="true"><ellipse cx="30" cy="58" rx="27" ry="10" fill="#3a2c1e"/><ellipse cx="30" cy="59" rx="22" ry="7.5" fill="#0d0a08"/>
+      <path d="M19 62 L22 6 M41 62 L38 6" stroke="#9a6a3a" stroke-width="4.5" stroke-linecap="round"/><path d="M19 62 L22 6" stroke="#c99560" stroke-width="1.5"/>
+      ${[14, 24, 34, 44, 54].map(y => `<path d="M${(20.5 + (62 - y) * .05).toFixed(1)} ${y} H${(39.5 - (62 - y) * .05).toFixed(1)}" stroke="#7d5330" stroke-width="3.5" stroke-linecap="round"/>`).join('')}
+      <ellipse cx="30" cy="62" rx="22" ry="4" fill="#0d0a08" opacity=".85"/></svg><span class="npc-name">사다리</span>`;
+    ld.style.left = WARE_LADDER.x + '%'; ld.style.top = WARE_LADDER.y + '%';
+    ld.onclick = e => { e.stopPropagation(); if (!S.running || S.paused || S.inQuiz) return; setTarget(WARE_DOOR.x, WARE_DOOR.y, { action: () => enterWare(s) }); };
+    scene.appendChild(ld);
+  }
+  if (s === WARE) {   // 물류창고 안 왼쪽 사다리: 누르면 사다리 앞까지 걸어가서 중산간으로 올라감
+    const hs = document.createElement('div'); hs.className = 'hotspot door'; hs.title = '사다리로 올라가기';
+    Object.assign(hs.style, { left: '3%', top: '8%', width: '15%', height: '58%' });
+    hs.onclick = e => { e.stopPropagation(); if (!S.running || S.paused || S.inQuiz) return; setTarget(WARE_IN.x, WARE_IN.y, { action: exitWare }); };
+    scene.appendChild(hs);
   }
   if (s === SEOGWIPO) {   // 주황 지붕 집: 비밀 상점이라 표시는 없음
     const hs = document.createElement('div'); hs.className = 'hotspot';
@@ -3511,16 +3588,17 @@ function damage(n, label) {
 /* ---------------- 코인: 스테이지마다 2개, 심해 협곡은 10개 (코인 자체는 점수에 들어가지 않음) ---------------- */
 const COIN_SVG = `<svg class="coin-svg" viewBox="0 0 20 20" aria-label="코인"><circle cx="10" cy="10" r="9" fill="#ffcf33" stroke="#c98a00" stroke-width="1.6"/>
   <circle cx="10" cy="10" r="6" fill="none" stroke="#e0a106" stroke-width="1.3"/><path d="M6 6.5 Q8 4.3 10.5 4.2" fill="none" stroke="#fff6cf" stroke-width="1.5" stroke-linecap="round"/></svg>`;
-function coinCount(s) { return s === DEEP ? 10 : 2; }
+function coinCount(s) { return s === DEEP ? 10 : s === WARE ? 3 : 2; }   // 물류창고에는 코인 3개가 진열돼 있음
 // 나무·건물이 놓인 뒤에 부름. 강·도로·돌담·절벽과 다른 물건을 피해 무작위 자리에 놓음
 function placeCoins(s) {
-  const W = scene.clientWidth, H = scene.clientHeight, indoor = s === CABIN || s === SHOP;
+  if (s === WARE) return [40, 54, 68].map(x => ({ kind: 'coin', html: COIN_SVG, name: '코인', x, y: 80, found: false }));   // 물류창고: 바닥 팔레트 위에 진열된 코인 3개
+  const W = scene.clientWidth, H = scene.clientHeight, indoor = s === CABIN || s === SHOP || s === WARE;
   const box = indoor ? { x0: 20, x1: 92, y0: 68, y1: 92 } : s === 0 ? { x0: 4, x1: 96, y0: 44, y1: 90 }
     : s === DEEP ? { x0: 20, x1: 82, y0: 40, y1: 92 } : { x0: 7, x1: 93, y0: 42, y1: 90 };
   const blocked = p => s === 0 ? RIVERS.some(r => Math.abs(p.x - r) < RIVER_HW + 2) : isCoast(s) ? nearRoad(p, 3) : (isMid(s) || s === 3) && !offWalls(s, p.y);
   const things = [...S.stages[s].items, s === DEEP ? { x: 50, y: 50 } : s === SEA2 ? { x: 30, y: 80 } : ARRIVE[s] || { x: 50, y: 88 }];   // 도착 지점도 피함
   if (s === 0) things.push(S.coatItem);
-  if (isMid(s)) things.push(CABIN_DOOR, ...(rpg() ? [MID_SHOP, MID_DOOR] : []));
+  if (isMid(s)) things.push(CABIN_DOOR, ...(rpg() ? [MID_SHOP, MID_DOOR, WARE_LADDER, WARE_DOOR] : []));
   if (s === CABIN) things.push(S.raincoatItem);
   const solid = s === SEOGWIPO ? [{ ...CITY_DOOR, r: 50 }] : s === 0 ? S.buildings.map(b => ({ ...b, r: bldR() })) : s === 2 ? S.trees.map(t => ({ x: t.x, y: t.y, r: treeR() })) : s === NAMWON ? FRUIT_TREES.map(t => ({ x: t.x, y: t.y, r: treeR() })) : s === SEO ? TANGERINES.map(([x, y]) => ({ x, y: y - 8, r: 14 })) : s === SEA2 ? [{ ...HAENYEO, r: 45 }] : [];
   return placeSpots(coinCount(s), () => box, (p, out) => blocked(p) || nearSign(s, p, 14) ? -1e6 : Math.min(
@@ -3630,7 +3708,7 @@ function shopTick() {
     S.shopShut = closed;
     if ($('#mapModal').classList.contains('show')) renderMap();
   }
-  if (soon && !S.shopWarned) showBubble(`⏰ ${SHOP_WARN}초 뒤면 밤이에요!`, '밤이 되면 모든 상점이 문을 닫아요.' + (S.stage === SHOP ? '<br>살 것이 있으면 서두르세요. 문을 닫으면 밖으로 나가게 돼요.' : ''));
+  if (soon && !S.shopWarned) showBubble(`⏰ ${SHOP_WARN}초 뒤면 밤이에요!`, '밤이 되면 모든 상점이 문을 닫아요.' + (S.stage === SHOP || S.stage === WARE ? '<br>살 것이 있으면 서두르세요. 문을 닫으면 밖으로 나가게 돼요.' : ''));
   S.shopWarned = soon;
   setHTML($('#shopWarn'), soon ? `⏰ ${Math.ceil(left)}초 뒤 밤이 되면 문을 닫아요!` : '');   // 상점 창이 말풍선을 가리므로 창 안에도 표시
 }
@@ -3826,6 +3904,24 @@ function exitCabin() {
   changeStage(S.cabinFrom, null);
   S.char = { ...CABIN_DOOR }; positionChar();   // 마구간 문 앞으로 나옴
 }
+/* ---------------- 비밀 공간 3-3·5-3 물류창고 (키우기): 상점의 일부라 상점이 닫힐 때(밤·아침)는 못 들어가고, 밤이 되면 밖으로 나감 ---------------- */
+function enterWare(from) {   // from: 2 = 제주시 중산간, SEO = 서귀포 중산간
+  if (!rpg() || !S.running || S.stage !== from) return;
+  if (shopClosed()) { showBubble('🔒 물류창고 문이 닫혀 있어요', '물류창고도 상점처럼 낮과 저녁에만 열어요.<br>낮이 되면 다시 와 주세요.'); return; }
+  S.wareFrom = from;
+  changeStage(WARE, null);
+  showBubble('📦 물류창고', `비밀 공간을 찾았어요! 팔레트 위에 코인이 놓여 있어요.<br>🌑 너무 어두워서 30초마다 체력이 ${WARE_DARK.join('% 또는 ')}% 줄어요 (체력 ${WARE_SAFE_HP}% 이하면 줄지 않아요)<br><small>사다리나 ◀ 버튼으로 다시 올라갈 수 있어요</small>`);
+}
+function exitWare() {
+  if (!S.running || S.stage !== WARE) return;
+  changeStage(S.wareFrom, null);
+  S.char = { ...WARE_DOOR }; positionChar();   // 사다리 앞으로 올라옴
+}
+function wareDark() {   // 30초마다: 어둠 때문에 5% 또는 10% 감소. 체력이 10% 이하면 더 줄지 않음
+  if (S.stage !== WARE || S.hp <= WARE_SAFE_HP) return;
+  const d = WARE_DARK[Math.floor(Math.random() * WARE_DARK.length)];
+  damage(d, `🌑 어둠 -${d}%`);
+}
 function rainHurts() { return !STAGES[S.stage].secret && raining(S.stage) && !S.raincoat && !isNative() && S.job !== 'umbrella'; }
 function rainSafe() { return S.raincoat ? '비옷 덕분에' : '제주 토박이라'; }   // 비를 맞아도 괜찮은 까닭
 
@@ -3975,6 +4071,7 @@ function navMove(dir) {
   if (!S.running || S.paused || S.inQuiz) return;
   if (S.stage === CABIN) { exitCabin(); return; }   // 오두막에서는 어느 버튼이든 밖(중산간)으로
   if (S.stage === SHOP) { exitShop(); return; }     // 상점에서는 어느 버튼이든 밖(연동)으로
+  if (S.stage === WARE) { exitWare(); return; }     // 물류창고에서는 어느 버튼이든 사다리 위(중산간)로
   if (S.stage === SEA2) { if (dir < 0) exitSea(); else goDeep(); return; }   // 바다 속: 이전 = 김녕 바닷가, 다음 = 심해 협곡
   if (S.stage === DEEP) { if (dir < 0) exitDeep(); return; }                 // 심해 협곡: 이전 = 바다 속, 다음 없음
   if (inSeaArea(S.char.y)) { showBubble(...SEA_WALL_MSG); return; }   // 바다에 있을 때는 ◀ ▶ 버튼도 안 됨
@@ -4019,6 +4116,8 @@ function changeStage(ns, dong) {
     S.char = { x: (z + 0.5) * DONG_W, y: 92 };
   } else if (ns === CABIN) {
     S.char = { ...CABIN_IN };
+  } else if (ns === WARE) {
+    S.char = { ...WARE_IN };
   } else if (ns === SHOP) {
     S.char = { ...SHOP_IN };
   } else if (ns === SEA2) {
@@ -4055,6 +4154,7 @@ function announceWeather(title = '주의', parts = []) {   // parts: 날씨 안�
 }
 
 function weatherTick() {
+  if (S.stage === WARE) { wareDark(); return; }   // 물류창고: 비바람·추위 대신 어둠
   if (STAGES[S.stage].secret) return;   // 오두막·바다 속: 비바람·추위 체력 감소 없음 (바다 속은 숨 참기 감소만)
   let d = 0; const parts = [];
   const c = coldDmg();
@@ -4173,9 +4273,10 @@ function updateHud() {
   const st = STAGES[S.stage];
   if (S.stage === SHOP) setHTML($('#stageName'), `🏪 ${SHOP_NAMES[S.shopFrom]}`);
   else if (S.stage === CABIN) setHTML($('#stageName'), `🛖 ${CABIN_NAMES[S.cabinFrom]}`);
+  else if (S.stage === WARE) setHTML($('#stageName'), `📦 ${WARE_NAMES[S.wareFrom]}`);
   else setHTML($('#stageName'), `${st.icon} ${st.label || S.stage + 1}. ${stageName(S.stage)}` + (S.stage === 0 ? ` · ${DONGS[zoneOf(S.char.x)].name}` : ''));
   if (STAGES[S.stage].secret) {   // 비밀 스테이지: 나가기만 가능 (빈손 패널티 없음)
-    setHTML($('#prevBtn'), { [CABIN]: '◀ 오두막 나가기', [SEA2]: '◀ 바다 위로 나가기', [DEEP]: '◀ 위로 올라가기', [SHOP]: '◀ 상점 나가기' }[S.stage]);
+    setHTML($('#prevBtn'), { [CABIN]: '◀ 오두막 나가기', [SEA2]: '◀ 바다 위로 나가기', [DEEP]: '◀ 위로 올라가기', [SHOP]: '◀ 상점 나가기', [WARE]: '◀ 사다리로 올라가기' }[S.stage]);
     const deepOpen = S.stage === SEA2 && S.talk >= TALKS_FOR_DEEP;   // 해녀와 5번 이야기하면 심해 협곡으로
     setHTML($('#nextBtn'), S.stage === SEA2
       ? (deepOpen ? '다음으로 ▶<small style="color:#2a9d8f">심해 협곡</small>' : `다음으로 ▶<small>해녀와 대화 ${S.talk}/${TALKS_FOR_DEEP}</small>`)
