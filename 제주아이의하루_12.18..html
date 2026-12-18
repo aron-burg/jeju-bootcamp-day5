@@ -451,7 +451,7 @@
       <button class="howto-btn" id="cheatBtn" aria-expanded="false" aria-controls="cheats">🎮 치트키 설명</button>
       <div class="howto" id="cheats" hidden>
         <b>치트키 설명</b> <small>(게임 중에 눌러요. 한글 입력 상태여도 같은 자리의 키면 돼요)</small><br>
-        • 💰 <b>P(ㅔ)</b> · 모든 모드: 누를 때마다 <b>코인 100개</b>를 얻어요. 대신 한 번 누를 때마다 점수가 <b>-1,000점</b>!<br>
+        • 💰 <b>P(ㅔ)</b> · 모든 모드: 누를 때마다 <b>코인 100개</b>를 얻어요. 대신 한 번 누를 때마다 점수가 <b>-1,000점</b>! 한 게임에 <b>10번</b> 누르면 <b>반칙패</b>예요.<br>
         • ⏩ <b>V(ㅍ)</b> 1초 안에 두 번 · 연습·재미·매운맛: 모든 수집물과 등산복·비옷을 찾은 채 한라산으로 가서 바로 퀴즈를 풀어요. 점수는 <b>0점</b>이 되고, 되돌릴 수 없어요.<br>
         • ☀️ <b>U(ㅕ)</b> · 모든 모드: 모든 지역이 맑아져요. 다시 누르면 원래 날씨로 돌아가요. (맑은 동안 비바람은 옮겨 가지 않아요)<br>
         • 🚦 <b>J(ㅓ)</b> · 모든 모드: 해안도로 신호가 계속 초록불이 돼요. 다시 누르면 원래 신호로 돌아가요.<br>
@@ -3611,10 +3611,17 @@ window.addEventListener('blur', () => held.clear());
 // 모든 수집물(등산복·비옷 포함)을 찾은 것으로 하고 한라산으로 가서 바로 퀴즈를 풂. 새 게임을 시작해야 초기화됨
 let lastV = -Infinity;   // V키를 마지막으로 누른 시각
 const CHEAT_COINS = 100, CHEAT_SCORE = 1000;
+const CHEAT_FOUL = 10;   // 모든 모드: 한 게임에 P키를 이만큼 누르면 반칙패 (모래시계로도 부활 못 함)
 function coinCheat() {   // P(ㅔ)키: 누를 때마다 코인 100개, 점수는 1,000점씩 깎임
   S.coins += CHEAT_COINS; S.coinCheats = (S.coinCheats || 0) + 1;
   updateHud();
-  showBubble(`💰 코인 ${CHEAT_COINS}개를 얻었다!`, `대신 점수가 ${CHEAT_SCORE.toLocaleString()}점 깎여요. (지금까지 ${S.coinCheats}번 · -${(CHEAT_SCORE * S.coinCheats).toLocaleString()}점)`);
+  if (S.coinCheats >= CHEAT_FOUL) {
+    showBubble('🚫 반칙패!', `P(ㅔ) 치트키를 ${CHEAT_FOUL}번 눌렀어요.`);
+    end('lose', 'cheat');
+    return;
+  }
+  showBubble(`💰 코인 ${CHEAT_COINS}개를 얻었다!`, `대신 점수가 ${CHEAT_SCORE.toLocaleString()}점 깎여요. (지금까지 ${S.coinCheats}번 · -${(CHEAT_SCORE * S.coinCheats).toLocaleString()}점)`
+    + (S.coinCheats === CHEAT_FOUL - 1 ? '<br><b style="color:#e04848">⚠️ 한 번 더 누르면 반칙패!</b>' : ''));
 }
 function skipToQuiz() {
   if (rpg()) return;
@@ -4736,6 +4743,7 @@ function end(type, reason) {
     signal:  { icon: '🚲', msg: '신호 위반은 NO NO! 자전거는 빨간불일 때만 횡단보도를 건너요.' },
     flood:   { icon: '🌊', msg: '급류에 휩쓸리지 않도록 조심하세요!' },
     wave:    { icon: '🌊', msg: '비오는 날 물놀이는 위험해요.' },
+    cheat:   { icon: '🚫', msg: '반칙패! 치트키 P(ㅔ)를 너무 많이 눌렀어요.' },
   };
   let score = null;
   if (S.diff !== 'practice') {
@@ -4843,7 +4851,7 @@ const I18N_BLOCKS = {
       `,
   cheats: `
         <b>Cheat Keys</b> <small>(Press them during a game. The same key works even when your keyboard is set to Korean)</small><br>
-        • 💰 <b>P(ㅔ)</b> · All modes: get <b>100 coins</b> every time you press it. But each press costs <b>-1,000 points</b>!<br>
+        • 💰 <b>P(ㅔ)</b> · All modes: get <b>100 coins</b> every time you press it. But each press costs <b>-1,000 points</b>! Press it <b>10 times</b> in one game and you <b>lose for cheating</b>.<br>
         • ⏩ <b>V(ㅍ)</b> twice within 1 second · Practice, Fun, Spicy: with every collectible, the Hiking Jacket and the Raincoat found, go to Hallasan and take the quiz right away. Your score becomes <b>0 points</b>, and you can't undo it.<br>
         • ☀️ <b>U(ㅕ)</b> · All modes: every area becomes sunny. Press again to get the normal weather back. (While it's sunny, the rainstorm doesn't move.)<br>
         • 🚦 <b>J(ㅓ)</b> · All modes: the coastal road lights stay green. Press again to get the normal lights back.<br>
@@ -5179,6 +5187,10 @@ const I18N_EN = [
   ['가득 참', 'Full'],
   ['{0}코인 부족', '{0} coins short'],
   ['구매', 'Buy'],
+  ['🚫 반칙패!', '🚫 Disqualified!'],
+  ['P(ㅔ) 치트키를 {0}번 눌렀어요.', 'You pressed the P(ㅔ) cheat key {0} times.'],
+  ['반칙패! 치트키 P(ㅔ)를 너무 많이 눌렀어요.', 'Disqualified! You pressed the P(ㅔ) cheat key too many times.'],
+  ['<br><b style="color:#e04848">⚠️ 한 번 더 누르면 반칙패!</b>', '<br><b style="color:#e04848">⚠️ One more press and you lose for cheating!</b>'],
   ['<br>⚡ 해파리가 느리게 쫓아와요! 닿으면 체력 -20%, 공격해도 꿈쩍하지 않아요', "<br>⚡ A jellyfish slowly chases you! Touching it costs 20% HP, and attacks don't hurt it"],
   ['⚡ 해파리 공격 -{0}%', '⚡ Jellyfish sting -{0}%'],
   ['⚡ 해파리는 끄떡없어요!', '⚡ The jellyfish is unharmed!'],
