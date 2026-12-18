@@ -3568,6 +3568,8 @@ function skipToQuiz() {
 }
 
 // 캐릭터와 닿아 있는 수집물 중 가장 가까운 것을 주움
+// 오두막·상점(모든 상점) 안에서 왼쪽 출입문 앞에 서 있는지 (문 그림: 왼쪽 3~16%, 안 출입문 앞 = SHOP_IN·CABIN_IN)
+function atExitDoor() { return (S.stage === CABIN || S.stage === SHOP) && S.char.x <= 22 && Math.abs(S.char.y - SHOP_IN.y) <= 14; }
 function pickUp() {
   const c = els.ch.getBoundingClientRect();
   const list = [...S.stages[S.stage].items];
@@ -3581,6 +3583,7 @@ function pickUp() {
   }).filter(n => n.touch).sort((a, b) => a.d - b.d)[0];
   if (near) collect(near.o);
   else if (S.stage === NAMWON) pickNearTree();
+  else if (atExitDoor()) S.stage === CABIN ? exitCabin() : exitShop();   // 오두막·상점 안 출입문 앞: Z(ㅋ)로 밖으로
 }
 
 // 막혔을 때 알림: 키를 누르고 있는 동안 매번 새로 뜨지 않게 간격을 둠
@@ -3893,7 +3896,7 @@ function enterShop(from) {   // from: 들어온 지역 (0 = 연동 비밀 상점
   if (!S.running || S.stage !== (from === LUX ? 0 : from)) return;
   if (shopClosed()) { S.shopArmed = false; showBubble(...SHOP_CLOSED_MSG); return; }
   changeStage(SHOP, from);
-  showBubble(isMid(from) ? `🏪 ${stageName(from)} 상점` : from === LUX ? '💎 고급 상점' : '🏪 비밀 상점', (from === SEO ? '이곳에서는 장갑과 음식을 팔아요.' : from === LUX ? '이곳에서는 집게, 비닐장갑, 모래시계를 팔아요.' : '코인으로 아이템을 살 수 있어요!') + ' 주인이나 상품을 눌러 보세요.<br><small>문이나 ◀ 버튼으로 다시 나갈 수 있어요</small>');
+  showBubble(isMid(from) ? `🏪 ${stageName(from)} 상점` : from === LUX ? '💎 고급 상점' : '🏪 비밀 상점', (from === SEO ? '이곳에서는 장갑과 음식을 팔아요.' : from === LUX ? '이곳에서는 집게, 비닐장갑, 모래시계를 팔아요.' : '코인으로 아이템을 살 수 있어요!') + ' 주인이나 상품을 눌러 보세요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키나 ◀ 버튼으로 다시 나갈 수 있어요</small>');
 }
 function exitShop() {
   if (!S.running || S.stage !== SHOP) return;
@@ -4088,7 +4091,7 @@ function enterCabin(from) {   // from: 2 = 제주시 중산간, SEO = 서귀포 
   if (!S.running || S.stage !== from) return;
   S.cabinFrom = from;
   changeStage(CABIN, null);
-  showBubble(from === SEO ? '🛖 서귀포 오두막' : '🛖 라산이네 오두막', '비밀 공간을 찾았어요! 따뜻한 오두막 안을 둘러보세요.<br><small>문이나 ◀ 버튼으로 다시 나갈 수 있어요</small>');
+  showBubble(from === SEO ? '🛖 서귀포 오두막' : '🛖 라산이네 오두막', '비밀 공간을 찾았어요! 따뜻한 오두막 안을 둘러보세요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키나 ◀ 버튼으로 다시 나갈 수 있어요</small>');
 }
 function exitCabin() {
   if (!S.running || S.stage !== CABIN) return;
@@ -5087,7 +5090,7 @@ const I18N_EN = [
   ['이곳에서는 장갑과 음식을 팔아요.', 'We sell gloves and food here.'],
   ['이곳에서는 집게, 비닐장갑, 모래시계를 팔아요.', 'We sell Tongs, Vinyl Gloves and Hourglasses here.'],
   ['코인으로 아이템을 살 수 있어요!', 'Buy items with coins!'],
-  [' 주인이나 상품을 눌러 보세요.<br><small>문이나 ◀ 버튼으로 다시 나갈 수 있어요</small>', ' Tap the owner or an item.<br><small>Use the door or ◀ button to go back out</small>'],
+  [' 주인이나 상품을 눌러 보세요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키나 ◀ 버튼으로 다시 나갈 수 있어요</small>', ' Tap the owner or an item.<br><small>Tap the door, or press Z(ㅋ) in front of it or the ◀ button, to go back out</small>'],
   ['장갑은 하루에 한 번만 살 수 있어요 · 음식은 품목마다 {0}개까지', 'Gloves: once a day · Food: up to {0} of each'],
   ['장갑은 하루에 한 번만 살 수 있어요 · 모래시계는 한 계절에 1개(여름 제외), 2개까지', 'Gloves: once a day · Hourglass: 1 per season (not Summer), carry up to 2'],
   ['음식은 품목마다 {0}개까지', 'Food: up to {0} of each'],
@@ -5142,7 +5145,7 @@ const I18N_EN = [
   ['이제 다시 추위를 느껴요.', 'You feel the cold again.'],
   ['🛖 서귀포 오두막', '🛖 Seogwipo Cabin'],
   ['🛖 라산이네 오두막', '🛖 Rasan\'s Cabin'],
-  ['비밀 공간을 찾았어요! 따뜻한 오두막 안을 둘러보세요.<br><small>문이나 ◀ 버튼으로 다시 나갈 수 있어요</small>', 'You found a secret place! Look around the cozy cabin.<br><small>Use the door or ◀ button to go back out</small>'],
+  ['비밀 공간을 찾았어요! 따뜻한 오두막 안을 둘러보세요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키나 ◀ 버튼으로 다시 나갈 수 있어요</small>', 'You found a secret place! Look around the cozy cabin.<br><small>Tap the door, or press Z(ㅋ) in front of it or the ◀ button, to go back out</small>'],
   ['🔒 물류창고 문이 닫혀 있어요', '🔒 The Warehouse is closed'],
   ['물류창고도 상점처럼 낮과 저녁에만 열어요.<br>낮이 되면 다시 와 주세요.', 'Like the shops, the Warehouse is only open during the Day and Evening.<br>Please come back when it\'s Day.'],
   ['📦 물류창고', '📦 Warehouse'],
