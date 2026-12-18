@@ -161,6 +161,12 @@
   .monster.hit .mon-body { animation:monHit .25s; }
   @keyframes monHit { 30% { transform:translateX(-6px) scale(.88); } 70% { transform:translateX(6px); } }
   .monster.dead { opacity:0; }
+  /* 키우기 심해 협곡의 해파리: 배경에 그려진 해파리와 헷갈리지 않게 크고 빛나게, 체력 막대는 보라색(줄지 않음) */
+  .monster.jelly { width:clamp(42px,5.6vw,54px); }
+  .monster.jelly .mon-body { filter:drop-shadow(0 0 5px #ff6bd6) drop-shadow(0 0 2px #fff); animation:jellyBob 1.6s ease-in-out infinite alternate; }
+  .monster.jelly .mon-hp i { background:#a56cff; }
+  .monster.jelly.hit .mon-body { animation:monHit .25s; }
+  @keyframes jellyBob { from { transform:translateY(-3px) scaleY(1.04); } to { transform:translateY(3px) scaleY(.94); } }
   .mon-shot.leaf { background:#e0702a !important; border-color:#7a2410 !important; border-radius:60% 10% 60% 10% !important; }
   .mon-shot.can { background:#d5d9de !important; border-color:#6b7078 !important; }
   .mon-shot.green { background:#9be096 !important; border-color:#2c7a3a !important; }
@@ -1335,7 +1341,7 @@ function monsterInReach() {
 // X(ㅌ) 키나 공격 버튼: 가까운 몬스터를 한 번 공격
 function attackMonster() {
   const m = canPlay() && monsterInReach();
-  if (!m) return;
+  if (!m) { hitJelly(); return; }   // 몬스터가 없으면 해파리(맞아도 0%)
   const d = Math.floor(Math.floor(rand(MON_HIT[0], MON_HIT[1] + 1)) * monPower());   // 탐나는 집게: 1.5배 (소수점 버림)
   m.hp = Math.max(0, m.hp - d);
   m.el.querySelector('.mon-hp i').style.width = monHpBar(m) + '%';
@@ -1361,6 +1367,58 @@ function attackMonster() {
     : `${stageName(S.stage)}${endsWithBatchim(stageName(S.stage)) ? '이' : '가'} 깨끗해졌어요! 쓰레기는 꼭 쓰레기통에 버려요.`) + exp);
 }
 
+
+/* ---------------- 심해 협곡 해파리 (키우기): 처치할 수 없음. 협곡 안에서만 느리게 쫓아오고, 닿았을 때만 아픔 ---------------- */
+const JELLY_SPEED = SPEED * 0.75;   // 아이 기본 속도의 75%
+const JELLY_DMG = 20;               // 닿았을 때 줄어드는 체력(%)
+const JELLY_TOUCH = 34;             // 닿았다고 보는 거리(px)
+const JELLY_EVERY = 1.5;            // 계속 닿아 있을 때 다시 아프기까지(초)
+const JELLY_GRACE = 1;              // 협곡에 들어온 직후 잠깐은 아프지 않음(초)
+const JELLY_SVG = `<svg viewBox="0 0 48 56"><g fill="none" stroke="#c77dff" stroke-width="2.2" stroke-linecap="round" opacity=".85">
+  <path d="M12 26 Q9 36 13 44 Q16 50 12 55"/><path d="M19 27 Q17 38 21 46 Q23 51 20 55"/><path d="M29 27 Q31 38 27 46 Q25 51 28 55"/><path d="M36 26 Q39 36 35 44 Q32 50 36 55"/></g>
+  <path d="M24 30 Q22 40 25 48" fill="none" stroke="#e7b8ff" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+  <path d="M4 26 Q4 4 24 3 Q44 4 44 26 Q40 30 34 27 Q29 31 24 28 Q19 31 14 27 Q8 30 4 26 Z" fill="#e3a6ff" fill-opacity=".82" stroke="#9b4dca" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M10 15 Q14 7 22 6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".7"/>
+  <circle cx="18" cy="18" r="2.4" fill="#3b1a52"/><circle cx="30" cy="18" r="2.4" fill="#3b1a52"/>
+  <path d="M20 23 Q24 21 28 23" fill="none" stroke="#3b1a52" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+function jellyOn() { return rpg() && S.stage === DEEP; }
+function renderJelly() {   // 판마다 처음 협곡에 들어올 때 1마리 생기고, 비밀 바다로 나갔다 와도 있던 자리에 그대로 있음
+  if (!jellyOn()) return;
+  if (!S.jelly) S.jelly = { x: Math.random() < .5 ? 24 : 76, y: 86 };
+  const j = S.jelly, el = document.createElement('div');
+  el.className = 'monster jelly';
+  el.innerHTML = `<div class="mon-hp"><i style="width:100%"></i></div><div class="mon-body">${JELLY_SVG}</div>`;
+  el.style.left = j.x + '%'; el.style.top = j.y + '%';
+  scene.appendChild(el);
+  j.el = el; j.cd = JELLY_GRACE;
+}
+function jellyTick(dt) {
+  const j = S.jelly;
+  if (!jellyOn() || !j || !j.el || !canPlay()) return;
+  const W = scene.clientWidth, H = scene.clientHeight;
+  const dx = (S.char.x - j.x) * W / 100, dy = (S.char.y - j.y) * H / 100, d = Math.hypot(dx, dy);
+  if (d > 4) {   // 아이 쪽으로 천천히 다가감
+    const step = Math.min(d - 4, JELLY_SPEED * dt);
+    j.x = clamp(j.x + dx / d * step * 100 / W, 3, 97); j.y = clamp(j.y + dy / d * step * 100 / H, 8, 96);
+    j.el.style.left = j.x + '%'; j.el.style.top = j.y + '%';
+  }
+  j.cd = Math.max(0, j.cd - dt);
+  if (pxDist(j, S.char, W, H) <= JELLY_TOUCH && j.cd <= 0) {   // 닿았을 때만 (멀리서 쏘는 공격은 없음)
+    j.cd = JELLY_EVERY;
+    const dmg = Math.max(0, JELLY_DMG - monGuard());   // 장갑만큼 덜 아픔
+    damage(dmg, `⚡ 해파리 공격 -${dmg}%`);
+  }
+}
+function jellyInReach() { return jellyOn() && !!S.jelly && !!S.jelly.el && pxDist(S.jelly, S.char, scene.clientWidth, scene.clientHeight) <= monReach(); }
+function hitJelly() {   // 공격은 되지만 피해는 늘 0%
+  if (!canPlay() || !jellyInReach()) return;
+  const j = S.jelly;
+  const f = document.createElement('div'); f.className = 'mon-float'; f.textContent = '-0%';
+  f.style.left = j.x + '%'; f.style.top = j.y + '%';
+  scene.appendChild(f); setTimeout(() => f.remove(), 800);
+  j.el.classList.remove('hit'); void j.el.offsetWidth; j.el.classList.add('hit');
+  blockedBubble('⚡ 해파리는 끄떡없어요!', '해파리에게는 공격이 통하지 않아요. 닿지 않게 피해 다녀요');
+}
 const BEE_FLY = 0.5;   // 벌떼가 나무 둘레를 나는 시간(초)
 function beeQuiet() { return rpg() && season().id === 'winter'; }   // 키우기의 겨울: 벌들이 둔해져서 벌집 나무도 보통 나무와 같음
 function beeSwarm(tree) {
@@ -1476,6 +1534,7 @@ function startGame(dongIdx) {
     alwaysGreen: false,            // J키: 해안도로 신호를 초록불로 고정 (게임마다 꺼진 채 시작)
     coinCheats: 0,                 // P키: 누른 횟수 (한 번에 코인 +100, 점수 -1,000)
     revives: 0,                    // 모래시계로 부활한 횟수
+    jelly: null,                   // 키우기 심해 협곡의 해파리 (처음 들어갈 때 생기고, 판이 끝날 때까지 남음)
     jump: null,                    // 진행 중인 점프
     erupt: false,                  // E키: 한라산 분출 모습 (그림만 바뀌고 점수·규칙에는 영향 없음)
     coins: 0, bought: {}, sold: {}, buys: 0, gloveDay: -1,   // 코인, 지금 가진 물건, 판 물건, 점수가 되는 구매 횟수 (한 게임 동안만)
@@ -3322,6 +3381,7 @@ function renderStage() {
   });
 
   if (isMonStage(s)) renderMonsters();
+  renderJelly();   // 키우기 심해 협곡: 해파리
 
   const target = document.createElement('div'); target.className = 'target-dot'; scene.appendChild(target);
   const shadow = document.createElement('div'); shadow.className = 'char-shadow'; scene.appendChild(shadow);
@@ -3569,6 +3629,11 @@ function skipToQuiz() {
 
 // 캐릭터와 닿아 있는 수집물 중 가장 가까운 것을 주움
 // 오두막·상점(모든 상점) 안에서 왼쪽 출입문 앞에 서 있는지 (문 그림: 왼쪽 3~16%, 안 출입문 앞 = SHOP_IN·CABIN_IN)
+// 키우기: 중산간 상점 안 오른쪽 사다리(내려가기) 앞, 물류창고 안 사다리(올라가기) 앞에 서 있는지
+function atLadder() {
+  const near = p => Math.abs(S.char.x - p.x) <= 8 && Math.abs(S.char.y - p.y) <= 10;
+  return rpg() && (S.stage === SHOP && isMid(S.shopFrom) && near(WARE_DOOR) || S.stage === WARE && near(wareIn()));
+}
 function atExitDoor() { return (S.stage === CABIN || S.stage === SHOP) && S.char.x <= 22 && Math.abs(S.char.y - SHOP_IN.y) <= 14; }
 function pickUp() {
   const c = els.ch.getBoundingClientRect();
@@ -3584,6 +3649,7 @@ function pickUp() {
   if (near) collect(near.o);
   else if (S.stage === NAMWON) pickNearTree();
   else if (atExitDoor()) S.stage === CABIN ? exitCabin() : exitShop();   // 오두막·상점 안 출입문 앞: Z(ㅋ)로 밖으로
+  else if (atLadder()) S.stage === WARE ? exitWare() : enterWare(S.shopFrom);   // 키우기 물류창고 사다리 앞: Z(ㅋ)로 내려가기·올라가기
 }
 
 // 막혔을 때 알림: 키를 누르고 있는 동안 매번 새로 뜨지 않게 간격을 둠
@@ -4172,7 +4238,7 @@ function goDeep() {
     return;
   }
   changeStage(DEEP, null);
-  showBubble('🌑 심해 협곡', '빛이 거의 닿지 않는 깊은 바다예요.' +
+  showBubble('🌑 심해 협곡', '빛이 거의 닿지 않는 깊은 바다예요.' + (rpg() ? '<br>⚡ 해파리가 느리게 쫓아와요! 닿으면 체력 -20%, 공격해도 꿈쩍하지 않아요' : '') +
     `<br><small>${S.job === 'swimmer' ? '🏊 수영선수라 괜찮아요' : seaFree() ? '🤿 잠수복 덕분에 괜찮아요' : `💢 수압이 높아 숨이 더 차요! ${DEEP_EVERY}초마다 체력 -${DIVE_DMG}%`} · 맨 위로 올라가면 해녀 할망에게 돌아가요</small>`);
 }
 function exitDeep() {
@@ -4519,11 +4585,11 @@ function updateHud() {
     if (S.stage === SEOGWIPO) setHTML($('#nextBtn'), '다음으로 ▶<small style="color:#2a9d8f">성산 일출봉</small>');
     if (S.stage === JUNGMUN) setHTML($('#prevBtn'), '▲ 이전으로');
   }
-  $('#attackBtn').hidden = !isMonStage(S.stage);      // 공격 버튼은 몬스터가 있는 지역에서만
+  $('#attackBtn').hidden = !isMonStage(S.stage) && !jellyOn();      // 공격 버튼은 몬스터가 있는 지역(키우기 심해 협곡 포함)에서만
   $('#downBtn').hidden = !DOWN[S.stage];
   if (DOWN[S.stage]) setHTML($('#downBtn'), `▼ ${stageName(DOWN[S.stage])}`);
   if (S.stage === NAMWON) showFruit();
-  $('#attackBtn').disabled = !monsterInReach();         // 몬스터가 닿는 거리에 있을 때만 눌림
+  $('#attackBtn').disabled = !monsterInReach() && !jellyInReach();         // 몬스터가 닿는 거리에 있을 때만 눌림
   if (els.sky) updateSky();
 }
 $('#attackBtn').onclick = attackMonster;
@@ -4733,6 +4799,7 @@ function loop(t) {
     moveChar(dt);
     if (S.running) dangerTick(dt);
     if (S.running) monsterTick(dt);
+    if (S.running) jellyTick(dt);
     if (S.running) beeTick(dt);
     if (S.running) benchTick(dt);
     if (S.running && S.stay >= 30) { S.stay -= 30; weatherTick(); }
@@ -5112,6 +5179,10 @@ const I18N_EN = [
   ['가득 참', 'Full'],
   ['{0}코인 부족', '{0} coins short'],
   ['구매', 'Buy'],
+  ['<br>⚡ 해파리가 느리게 쫓아와요! 닿으면 체력 -20%, 공격해도 꿈쩍하지 않아요', "<br>⚡ A jellyfish slowly chases you! Touching it costs 20% HP, and attacks don't hurt it"],
+  ['⚡ 해파리 공격 -{0}%', '⚡ Jellyfish sting -{0}%'],
+  ['⚡ 해파리는 끄떡없어요!', '⚡ The jellyfish is unharmed!'],
+  ['해파리에게는 공격이 통하지 않아요. 닿지 않게 피해 다녀요', "Attacks don't work on the jellyfish. Stay away from it"],
   ['{0}개 구매 · {1}코인', 'Buy {0} · {1} coins'],
   ['{0}개는 못 담아요', 'No room for {0}'],
   ['{0} {1}{2} 샀다!', '{0} {1}{2} bought!'],
