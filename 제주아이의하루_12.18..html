@@ -49,6 +49,8 @@
   .level[hidden] { display:none; }
   .level small { display:block; font-size:10px; }
   .vinyl { filter:grayscale(1) brightness(1.9) drop-shadow(0 0 1px #4d6b80); opacity:.8; }   /* 비닐장갑: 하얗고 비치는 장갑 */
+  .choco-g { display:inline-block; filter:hue-rotate(105deg) saturate(1.3); }   /* 녹차맛 초콜릿: 초록 포장 */
+  .momguk-w { display:inline-block; filter:grayscale(1) brightness(1.45) contrast(.95); }   /* 몸국: 하얀 국 */
   .gold { display:inline-block; filter:sepia(1) saturate(4) hue-rotate(-8deg) brightness(1.15) drop-shadow(0 0 4px #ffd75e); }   /* 탐나는 집게: 금빛으로 빛나는 집게 */
   .status-icons { font-size:20px; letter-spacing:2px; }
   .hp-float { position:absolute; left:0; top:24px; color:var(--danger); font-weight:800; font-size:14px;
@@ -3470,36 +3472,38 @@ function placeCoins(s) {
 /* ---------------- 비밀 스테이지 1-1 상점 ---------------- */
 // 새 상품은 여기에 추가. 효과는 S.bought[id](지금 가지고 있는지)로 확인하므로 팔면 바로 사라짐
 // not: 동시에 가질 수 없는 상품, back: 되팔 때 돌려받는 코인, again: 팔고 나서 다시 살 수 있음, noScore: 사도 점수 없음, at: 상점 안의 자리
+const MOMGUK_ICON = '<span class="momguk-w">🍲</span>';   // 하얀 몸국
 const FOOD_MAX = 30;   // 음식 품목마다 가질 수 있는 개수
 const SHOP_ITEMS = [
-  { id: 'shoes', icon: '👟', name: '신발', price: 6, back: 3, at: [26, 20], not: 'boots', desc: '모든 지역에서 1.5배 빨라요. 등산화와 함께 못 가져요', msg: '이제 모든 지역에서 1.5배 빨라요! (직업 효과와 겹쳐요)' },
-  { id: 'suit', icon: '🤿', name: '잠수복', price: 5, back: 3, at: [46, 20], desc: '바다에서 느려지지도, 숨이 차지도 않아요', msg: '이제 바다에서 느려지지도, 숨이 차지도 않아요!' },
-  { id: 'boots', icon: '🥾', name: '등산화', price: 6, back: 3, at: [26, 42], not: 'shoes', desc: '중산간·한라산에서 2배 빨라요. 신발과 함께 못 가져요', msg: '이제 중산간·한라산에서 2배 빨라요! (직업 효과와 겹쳐요)' },
-  { id: 'warmer', icon: '🔥', name: '손난로', price: 5, back: 3, at: [46, 42], desc: '중산간·한라산 추위를 막아 줘요', msg: '이제 중산간·한라산 추위가 무섭지 않아요! (비바람은 못 막아요)' },
-  { id: 'bike', icon: '🚲', name: '자전거', price: 10, back: 10, again: true, noScore: true, at: [89, 36], desc: '우리 동네에서 2배 빨라요. 해안도로를 달릴 수 있지만 횡단보도는 빨간불에만! 바다엔 못 가요',
+  { id: 'shoes', icon: '👟', name: '신발', price: 6, rpgMul: 3, back: 3, at: [26, 20], not: 'boots', desc: '모든 지역에서 1.5배 빨라요. 등산화와 함께 못 가져요', msg: '이제 모든 지역에서 1.5배 빨라요! (직업 효과와 겹쳐요)' },
+  { id: 'suit', icon: '🤿', name: '잠수복', price: 5, rpgMul: 3, back: 3, at: [46, 20], desc: '바다에서 느려지지도, 숨이 차지도 않아요', msg: '이제 바다에서 느려지지도, 숨이 차지도 않아요!' },
+  { id: 'boots', icon: '🥾', name: '등산화', price: 6, rpgMul: 3, back: 3, at: [26, 42], not: 'shoes', desc: '중산간·한라산에서 2배 빨라요. 신발과 함께 못 가져요', msg: '이제 중산간·한라산에서 2배 빨라요! (직업 효과와 겹쳐요)' },
+  { id: 'warmer', icon: '🔥', name: '손난로', price: 5, rpgMul: 3, back: 3, at: [46, 42], desc: '중산간·한라산 추위를 막아 줘요', msg: '이제 중산간·한라산 추위가 무섭지 않아요! (비바람은 못 막아요)' },
+  { id: 'bike', icon: '🚲', name: '자전거', price: 10, rpgMul: 3, back: 10, again: true, noScore: true, at: [89, 36], desc: '우리 동네에서 2배 빨라요. 해안도로를 달릴 수 있지만 횡단보도는 빨간불에만! 바다엔 못 가요',
     msg: '우리 동네에서 2배 빨라요! 김녕 해안도로도 달릴 수 있어요.<br>🚦 횡단보도는 <b style="display:inline">빨간불</b>일 때만 건너요. 초록불에 들어가면 신호 위반! 바다에는 못 들어가요.' },
   // 키우기 모드에만 있는 시계: 가방에서 눌러 봄
-  { id: 'watch', rpgOnly: true, icon: '⏰', name: '시계', price: 4, at: [60, 34], desc: '화면 위쪽과 가방에서 시간을 볼 수 있어요', msg: '이제 화면 위쪽에 시간이 나와요. 🎒 가방에서 시계를 누르면 둥근 시계도 볼 수 있어요.' },
+  { id: 'watch', rpgOnly: true, icon: '⏰', name: '시계', price: 12, at: [60, 34], desc: '화면 위쪽과 가방에서 시간을 볼 수 있어요', msg: '이제 화면 위쪽에 시간이 나와요. 🎒 가방에서 시계를 누르면 둥근 시계도 볼 수 있어요.' },
   // 키우기 모드의 집게: 아라동 고급 상점에만 있음 (luxOnly). 공격이 닿는 거리가 3배
-  { id: 'tongs', rpgOnly: true, lux: true, luxOnly: true, icon: '🥢', name: '집게', price: 20, at: [27.5, 36], not: 'tamna', desc: '몬스터를 공격할 수 있는 거리가 3배로 늘어나요. 탐나는 집게와 함께 못 가져요', msg: '이제 멀리 있는 몬스터도 공격할 수 있어요! (공격 거리 3배)' },
+  { id: 'tongs', rpgOnly: true, lux: true, luxOnly: true, icon: '🥢', name: '집게', price: 40, at: [27.5, 36], not: 'tamna', desc: '몬스터를 공격할 수 있는 거리가 3배로 늘어나요. 탐나는 집게와 함께 못 가져요', msg: '이제 멀리 있는 몬스터도 공격할 수 있어요! (공격 거리 3배)' },
   // 키우기 모드의 탐나는 집게: 고급 상점에만 있음. 공격 거리 5배, 공격력 1.5배. 집게와 함께 못 가짐
-  { id: 'tamna', rpgOnly: true, lux: true, luxOnly: true, icon: '<span class="gold">🥢</span>', name: '탐나는 집게', price: 60, at: [50, 23], not: 'tongs', desc: '공격 거리가 5배, 공격력이 1.5배로 늘어나요. 집게와 함께 못 가져요', msg: '이제 아주 멀리 있는 몬스터도 세게 공격할 수 있어요! (공격 거리 5배 · 공격력 1.5배)' },
+  { id: 'tamna', rpgOnly: true, lux: true, luxOnly: true, icon: '<span class="gold">🥢</span>', name: '탐나는 집게', price: 120, at: [50, 23], not: 'tongs', desc: '공격 거리가 5배, 공격력이 1.5배로 늘어나요. 집게와 함께 못 가져요', msg: '이제 아주 멀리 있는 몬스터도 세게 공격할 수 있어요! (공격 거리 5배 · 공격력 1.5배)' },
   // 키우기 모드의 장갑: 서귀포 중산간 상점에 있고, 비닐장갑은 고급 상점에서도 팔아요 (lux). 둘 중 하나만, 하루에 한 번만 살 수 있음. guard: 몬스터에게 받는 피해에서 빼는 값(%)
-  { id: 'vinyl', rpgOnly: true, glove: true, lux: true, guard: 1, icon: '<span class="vinyl">🧤</span>', name: '비닐장갑', price: 10, back: 5, at: [26, 19], luxAt: [27.5, 19], not: 'cotton', desc: '몬스터에게 받는 피해가 1% 줄어요. 면장갑과 함께 못 가져요', msg: '이제 몬스터에게 받는 피해가 1% 줄어요!' },
-  { id: 'cotton', rpgOnly: true, glove: true, guard: 2, icon: '🧤', name: '면장갑', price: 24, back: 5, at: [46, 19], not: 'vinyl', desc: '몬스터에게 받는 피해가 2% 줄어요. 비닐장갑과 함께 못 가져요', msg: '이제 몬스터에게 받는 피해가 2% 줄어요!' },
+  { id: 'vinyl', rpgOnly: true, glove: true, lux: true, guard: 1, icon: '<span class="vinyl">🧤</span>', name: '비닐장갑', price: 20, back: 5, at: [26, 19], luxAt: [27.5, 19], not: 'cotton', desc: '몬스터에게 받는 피해가 1% 줄어요. 면장갑과 함께 못 가져요', msg: '이제 몬스터에게 받는 피해가 1% 줄어요!' },
+  { id: 'cotton', rpgOnly: true, glove: true, guard: 2, icon: '🧤', name: '면장갑', price: 48, back: 5, at: [46, 19], not: 'vinyl', desc: '몬스터에게 받는 피해가 2% 줄어요. 비닐장갑과 함께 못 가져요', msg: '이제 몬스터에게 받는 피해가 2% 줄어요!' },
   // 키우기 모드의 버스 카드: 지도로 이동할 때 1장씩 씀. 점수 없음. max: 가질 수 있는 개수 (S.food에 함께 셈)
-  { id: 'bus', rpgOnly: true, max: 10, unit: '장', icon: '💳', name: '버스 카드', price: 3, at: [10, 22], desc: '지도로 이동할 때 1장을 쓰고 체력이 줄지 않아요' },
+  { id: 'bus', rpgOnly: true, max: 10, unit: '장', icon: '💳', name: '버스 카드', price: 6, at: [10, 22], desc: '지도로 이동할 때 1장을 쓰고 체력이 줄지 않아요' },
   // 키우기 모드의 음식: 품목마다 30개까지 가지고 가방에서 먹음. 점수에는 들어가지 않음
   // (키우기 모드에서 되팔 때의 값은 back이 아니라 backOf(): 산 값의 절반, 소수점 버림)
-  { id: 'choco', food: true, max: FOOD_MAX, unit: '개', icon: '🍫', name: '녹차맛 초콜릿', short: '초콜릿', price: 2, back: 1, at: [67, 20], heal: 30, desc: '먹으면 체력 30% 회복' },
-  { id: 'momguk', food: true, max: FOOD_MAX, unit: '개', icon: '🍲', name: '몸국', price: 3, back: 1, at: [87, 20], heal: 30, warm: 180, desc: '먹으면 체력 30% 회복, 3분 동안 추위 피해 없음' },
+  { id: 'choco', food: true, max: FOOD_MAX, unit: '개', icon: '<span class="choco-g">🍫</span>', plain: '🍫', name: '녹차맛 초콜릿', short: '초콜릿', price: 4, back: 1, at: [67, 20], heal: 30, desc: '먹으면 체력 30% 회복' },
+  { id: 'momguk', food: true, max: FOOD_MAX, unit: '개', icon: MOMGUK_ICON, plain: '🍲', name: '몸국', price: 6, back: 1, at: [87, 20], heal: 30, warm: 180, desc: '먹으면 체력 30% 회복, 3분 동안 추위 피해 없음' },
 ];
 function shopGoods() {
   if (S.shopFrom === LUX) return SHOP_ITEMS.filter(g => g.lux);   // 고급 상점은 집게와 비닐장갑만
   return SHOP_ITEMS.filter(g => !g.luxOnly && (!(g.food || g.rpgOnly) || rpg()) && (g.food || !!g.glove === (S.shopFrom === SEO)));   // 서귀포 중산간 상점은 음식과 장갑만
 }
 // 되팔 때 받는 코인: 키우기는 모든 상품이 산 값의 절반(소수점 버림), 다른 모드는 상품마다 정한 값
-function backOf(g) { return rpg() ? Math.floor(g.price / 2) : g.back || 0; }
+function priceOf(g) { return g.price * (rpg() && g.rpgMul || 1); }   // 키우기: rpgMul이 있는 상품은 그만큼 비쌈
+function backOf(g) { return rpg() ? Math.floor(priceOf(g) / 2) : g.back || 0; }
 function canSell(g) { return rpg() || !!g.back; }   // 키우기에서는 모든 상품을 되팔 수 있음
 function monReach() { return MON_REACH * (S.bought.tamna ? 5 : S.bought.tongs ? 3 : 1); }   // 공격 거리: 집게 3배, 탐나는 집게 5배
 function monPower() { return S.bought.tamna ? 1.5 : 1; }                                    // 공격력: 탐나는 집게 1.5배
@@ -3548,14 +3552,14 @@ function openShop() {
   sellAsk = null; renderShop(); openModal('shopModal');
 }
 let sellAsk = null;   // '팔기'를 한 번 눌러 확인을 기다리는 상품 (실수로 두 번 눌러 사자마자 파는 일 방지)
-function canBuy(g) { return !S.bought[g.id] && (rpg() || !S.sold[g.id]) && !S.bought[g.not] && !gloveWait(g) && S.coins >= g.price && !(g.max && foodCount(g) >= g.max); }
+function canBuy(g) { return !S.bought[g.id] && (rpg() || !S.sold[g.id]) && !S.bought[g.not] && !gloveWait(g) && S.coins >= priceOf(g) && !(g.max && foodCount(g) >= g.max); }
 function foodCount(g) { return S.food[g.id] || 0; }
 function renderShop() {
   $('#shopCoins').innerHTML = `가진 코인 ${COIN_SVG} <b>${S.coins}개</b> <br><small>${S.shopFrom === SEO ? `장갑은 하루에 한 번만 살 수 있어요 · 음식은 품목마다 ${FOOD_MAX}개까지` : S.shopFrom === LUX ? '장갑은 하루에 한 번만 살 수 있어요' : rpg() ? `음식은 품목마다 ${FOOD_MAX}개까지` : '되판 상품은 다시 살 수 없어요 (자전거는 가능)'}${rpg() ? '<br>모든 상품은 산 값의 절반(소수점 버림)에 되팔 수 있고, 되판 상품도 다시 살 수 있어요' : ''}</small>`;
   const list = $('#shopList'); list.innerHTML = '';
   shopGoods().forEach(g => {
     const row = document.createElement('div'); row.className = 'shop-row';
-    row.innerHTML = `<span class="pic">${g.icon}</span><div class="info"><b>${g.name} · ${g.price}코인</b>${g.desc}${g.max ? ` (가방에 ${foodCount(g)}/${g.max}${g.unit})` : ''}</div>`;
+    row.innerHTML = `<span class="pic">${g.icon}</span><div class="info"><b>${g.name} · ${priceOf(g)}코인</b>${g.desc}${g.max ? ` (가방에 ${foodCount(g)}/${g.max}${g.unit})` : ''}</div>`;
     const b = document.createElement('button');
     if (S.bought[g.id] && !canSell(g)) { b.className = 'btn-primary'; b.textContent = '구매 완료'; b.disabled = true; }
     else if (S.bought[g.id]) {
@@ -3564,7 +3568,7 @@ function renderShop() {
       b.onclick = () => { if (sellAsk === g.id) sell(g); else { sellAsk = g.id; renderShop(); } };
     } else {
       b.className = 'btn-primary';
-      b.textContent = S.sold[g.id] && !rpg() ? '판매 완료' : S.bought[g.not] ? '구매 불가' : gloveWait(g) ? '내일 낮부터' : g.max && foodCount(g) >= g.max ? '가득 참' : S.coins < g.price ? `${g.price - S.coins}코인 부족` : '구매';
+      b.textContent = S.sold[g.id] && !rpg() ? '판매 완료' : S.bought[g.not] ? '구매 불가' : gloveWait(g) ? '내일 낮부터' : g.max && foodCount(g) >= g.max ? '가득 참' : S.coins < priceOf(g) ? `${priceOf(g) - S.coins}코인 부족` : '구매';
       b.disabled = !canBuy(g);
       b.onclick = () => buy(g);
     }
@@ -3579,7 +3583,7 @@ function renderShop() {
 }
 function buy(g) {
   if (!S.running || S.stage !== SHOP || !canBuy(g)) return;
-  S.coins -= g.price; sellAsk = null;
+  S.coins -= priceOf(g); sellAsk = null;
   if (g.max) {
     S.food[g.id] = foodCount(g) + 1;
     renderShop(); updateHud();
@@ -3618,7 +3622,7 @@ function openBag() {
 }
 function closeBag() { closeModal('clockModal'); closeModal('eatModal'); closeModal('bagModal'); S.paused = false; }
 function renderBag() {
-  $('#bagInfo').innerHTML = `❤️ ${S.hp}% · ${COIN_SVG} ${S.coins}코인` + (S.warmT > 0 ? ` · 🍲 추위 면역 ${fmt(S.warmT)}` : '') + `<br>⭐ 레벨 ${S.level} · 경험치 ${expText()}${isNative() ? ' · 🧡 제주 토박이 (추위·비 피해 없음)' : ''}` + '<br><small>가방을 보는 동안에는 시간이 멈춰요</small>';
+  $('#bagInfo').innerHTML = `❤️ ${S.hp}% · ${COIN_SVG} ${S.coins}코인` + (S.warmT > 0 ? ` · ${MOMGUK_ICON} 추위 면역 ${fmt(S.warmT)}` : '') + `<br>⭐ 레벨 ${S.level} · 경험치 ${expText()}${isNative() ? ' · 🧡 제주 토박이 (추위·비 피해 없음)' : ''}` + '<br><small>가방을 보는 동안에는 시간이 멈춰요</small>';
   const gear = SHOP_ITEMS.filter(g => S.bought[g.id] && g.id !== 'watch');
   if (S.raincoat) gear.unshift({ icon: '☔', name: '비옷', desc: '비바람을 막아 줘요' });
   if (S.coat) gear.unshift({ icon: '🧥', name: '등산복', desc: '중산간·한라산 추위를 막아 줘요' });
@@ -3685,7 +3689,7 @@ function toggleClock() {
 let eating = null;   // 먹을지 묻고 있는 음식
 function askEat(g) {
   eating = g;
-  $('#eatIcon').textContent = g.icon;
+  $('#eatIcon').innerHTML = g.icon;
   $('#eatQ').textContent = `${g.name}${endsWithBatchim(g.name) ? '을' : '를'} 먹을까요?`;
   $('#eatNote').textContent = `${g.desc} · 지금 체력 ${S.hp}%`;
   openModal('eatModal');
@@ -3696,14 +3700,14 @@ function eat() {
   if (!g || !S.running || !S.food[g.id]) return;
   S.food[g.id]--;
   if (g.warm) S.warmT = g.warm;   // 이미 효과가 있으면 3분으로 다시 채움
-  heal(g.heal, `${g.icon} +${g.heal}%`);
+  heal(g.heal, `${g.plain || g.icon} +${g.heal}%`);   // 체력 표시는 글자만 쓰므로 꾸미지 않은 이모지
   renderBag();
   showBubble(`${g.icon} 맛있게 먹었다!`, g.warm ? '몸이 따뜻해졌어요. 3분 동안 추위 피해가 없어요.' : '기운이 나요!');
 }
 function warmTick(dt) {
   if (S.warmT <= 0) return;
   S.warmT = Math.max(0, S.warmT - dt);
-  if (!S.warmT) showBubble('🍲 몸국의 온기가 사라졌어요', '이제 다시 추위를 느껴요.');
+  if (!S.warmT) showBubble(MOMGUK_ICON + ' 몸국의 온기가 사라졌어요', '이제 다시 추위를 느껴요.');
 }
 $('#bagBtn').onclick = openBag;
 $('#bagClose').onclick = closeBag;
@@ -4046,7 +4050,7 @@ function updateHud() {
   if (S.coat) ic += '<span title="등산복: 추위를 막아 줘요">🧥</span>';
   SHOP_ITEMS.forEach(g => { if (S.bought[g.id] && g.id !== 'watch') ic += `<span title="${g.name}: ${g.desc}">${g.icon}</span>`; });
   if (nearBench()) ic += `<span title="의자: ${BENCH_EVERY}초마다 +${BENCH_HEAL}%">🪑</span>`;
-  if (S.warmT > 0) ic += `<span title="몸국: 추위 피해 없음" style="font-size:15px;font-weight:800">🍲${fmt(S.warmT)}</span>`;
+  if (S.warmT > 0) ic += `<span title="몸국: 추위 피해 없음" style="font-size:15px;font-weight:800">${MOMGUK_ICON}${fmt(S.warmT)}</span>`;
   if (S.raincoat) ic += '<span title="비옷: 비바람을 막아 줘요">☔</span>';
   setHTML($('#statusIcons'), ic);
 
