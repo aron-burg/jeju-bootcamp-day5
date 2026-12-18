@@ -650,6 +650,8 @@ const STAGES = [
   { name:'서귀포 시내', icon:'🏙️', label:'9', ground:'transparent', art:'seogwipo', decor:[], items:[] },
   // 비밀 공간 3-3·5-3 물류창고 (키우기에만): 제주시·서귀포 중산간 상점 안 오른쪽의 사다리로 내려감. 상점의 일부라 밤과 아침에는 닫힘. 지도·진행도에는 없음
   { name:'물류창고', icon:'📦', label:'3-3', secret:true, ground:'transparent', art:'warehouse', decor:[], items:[] },
+  // 비밀 공간 제주물류터널 (키우기에만): 제주시 물류창고(오른쪽 굴)와 서귀포 물류창고(왼쪽 굴)를 잇는 상상의 지하 터널. 규칙은 물류창고와 같고 초록 휴지조각·찌그러진 캔이 2마리씩
+  { name:'제주물류터널', icon:'🚚', label:'3-4', secret:true, ground:'transparent', art:'tunnel', decor:[], items:[] },
 ];
 const SEA2 = 5;                        // 비밀 스테이지 2-1 번호
 const BOAT = { x: 20, y: 38 };         // 김녕 바닷가 배(⛵) 위치
@@ -695,13 +697,18 @@ const SHOP = 7;   // 비밀 스테이지 1-1 상점 번호
 const SHOP_DONG = 1;                   // 상점이 있는 동 (연동)
 const MID_SHOP = { x: 13, y: 38 }, MID_DOOR = { x: 13, y: 52 };   // 키우기: 중산간의 공개 상점(3-2)과 그 앞. 안은 비밀 상점과 같은 곳을 씀
 const SHOP_IN = { x: 13, y: 76 };      // 상점 안 출입문 앞
-function floorTop() { return S.stage === CABIN || S.stage === SHOP || S.stage === WARE ? 64 : 32; }   // 걸을 수 있는 맨 위 높이(y %): 실내는 바닥만
+function floorTop() { return S.stage === CABIN || S.stage === SHOP || S.stage === WARE ? 64 : S.stage === TUNNEL ? 44 : 32; }   // 걸을 수 있는 맨 위 높이(y %): 실내는 바닥만
 const CABIN_DOOR = { x: 85, y: 48 };   // 중산간 마구간 문 앞 (장면 기준 %)
 const CABIN_IN = { x: 13, y: 76 };     // 오두막 안 출입문 앞
 // 물류창고: 중산간 상점 안 오른쪽 바닥의 사다리와 그 앞, 창고 안 사다리 앞. 어둠 때문에 30초마다 체력 -5% 또는 -10% (체력 10% 이하면 줄지 않음)
-const WARE = 13, WARE_LADDER = { x: 90, y: 72 }, WARE_DOOR = { x: 82, y: 80 }, WARE_IN = { x: 13, y: 78 };
+const WARE = 13, WARE_LADDER = { x: 90, y: 72 }, WARE_DOOR = { x: 82, y: 80 };
 const WARE_NAMES = { 2: '3-3. 제주시 물류창고', [SEO]: '5-3. 서귀포 물류창고' };
 const WARE_DARK = [5, 10], WARE_SAFE_HP = 10;
+// 제주물류터널: 제주시 물류창고는 오른쪽 굴, 서귀포 물류창고는 왼쪽 굴로 이어짐. 터널의 왼쪽 끝 = 제주시, 오른쪽 끝 = 서귀포
+const TUNNEL = 14, TUN_L = { x: 7, y: 72 }, TUN_R = { x: 93, y: 72 };
+function wareSide(from = S.wareFrom) { return from === SEO ? -1 : 1; }   // 1: 사다리 왼쪽·터널 오른쪽 (제주시), -1: 반대 (서귀포)
+function wareIn(from = S.wareFrom) { return { x: from === SEO ? 87 : 13, y: 78 }; }      // 창고 안 사다리 앞
+function wareHole(from = S.wareFrom) { return { x: from === SEO ? 12 : 88, y: 76 }; }    // 창고 안 터널 굴 앞
 
 const QUIZ = [
   { q: '해녀들이 불을 쬐며 몸을 녹이던 쉼터는?', opts: ['불턱', '테왁', '돌담', '억새'], answer: '불턱' },
@@ -800,8 +807,8 @@ function nightTick() {   // 밤이 시작되는 순간 한 번 알림
   }
   if (S.nightWarned || !isNight()) return;
   S.nightWarned = true;
-  const out = rpg() && (S.stage === SHOP || S.stage === WARE);   // 키우기: 상점·물류창고 안에서 밤이 되면 들어왔던 곳으로 내보냄
-  if (out) { closeModal('shopModal'); if (S.stage === WARE) exitWare(); exitShop(); if (!S.running) return; }
+  const out = rpg() && (S.stage === SHOP || S.stage === WARE || S.stage === TUNNEL);   // 키우기: 상점·물류창고·제주물류터널 안에서 밤이 되면 들어왔던 곳으로 내보냄
+  if (out) { closeModal('shopModal'); leaveUnderground(); exitShop(); if (!S.running) return; }
   showBubble(out ? '🌙 밤이 되어 상점이 문을 닫았어요' : rpg() ? '🌙 밤이 되었어요! 더 추워져요' : '🌙 밤이 다가와요! 점점 추워져요', (out ? '상점 밖으로 나왔어요. 낮이 되면 다시 열어요.<br>' : rpg() ? '상점은 모두 문을 닫았어요.<br>' : '') + '이제 중산간·한라산의 추위 피해가 2배가 돼요.' +
     (raining(3) ? '<br>한라산에는 비 대신 눈보라가 몰아쳐요 🌨️' : ''));
 }
@@ -1151,7 +1158,7 @@ function avoidObstacles(cx, cy, vx, vy, goal, W, H) {
 
 /* ---------------- 3스테이지 휴지조각 몬스터 (무단 투기된 쓰레기 줍기) ---------------- */
 // 스스로 느리게 아무 방향으로나 돌아다님(추격하지 않음). 돌담은 못 넘고 계단 등산로로만 오르내림
-function isMonStage(s) { return isMid(s) || s === JUNGMUN; }   // 제주시 중산간(흰 휴지), 키우기의 서귀포 중산간(파란·초록 휴지), 중문 입구(초록 휴지)
+function isMonStage(s) { return isMid(s) || s === JUNGMUN || s === TUNNEL; }   // 제주시 중산간(흰 휴지), 키우기의 서귀포 중산간(파란·초록 휴지), 중문 입구(초록 휴지)
 const MON_SPEED = 45;                     // 걷는 속도 (px/초, 아이는 260)
 const MON_HIT = [20, 40];                 // X키 한 번에 줄어드는 몬스터 체력(%)
 const MON_REACH = 70;                     // X키 공격이 닿는 거리(px)
@@ -1187,6 +1194,7 @@ const MON_KINDS = {
 function monKinds(s) {   // 그 지역에 나오는 몬스터들
   if (s === SEO) return ['blue', 'blue', 'green'];
   if (s === JUNGMUN) return ['green', 'green', 'can'];
+  if (s === TUNNEL) return ['green', 'green', 'can', 'can'];   // 제주물류터널: 초록 휴지조각·찌그러진 캔 2마리씩
   return Array({ practice: 1, fun: 2, hot: 4, rpg: 2 }[S.diff]).fill('white');
 }
 
@@ -1194,9 +1202,9 @@ function monKinds(s) {   // 그 지역에 나오는 몬스터들
 function placeMonsters(s) {
   const trees = s === 2 ? S.trees : [];
   const W = scene.clientWidth, H = scene.clientHeight, R = treeR();
-  const arrive = s === JUNGMUN ? [ARRIVE[s]] : [{ x: 50, y: 88 }, CABIN_DOOR, ...(rpg() ? [MID_DOOR] : [])];
+  const arrive = s === TUNNEL ? [TUN_L, TUN_R] : s === JUNGMUN ? [ARRIVE[s]] : [{ x: 50, y: 88 }, CABIN_DOOR, ...(rpg() ? [MID_DOOR] : [])];
   const kinds = monKinds(s);
-  return placeSpots(kinds.length, () => ({ x0: 5, x1: 95, y0: 36, y1: 94 }), (p, out) => Math.min(
+  return placeSpots(kinds.length, () => ({ x0: s === TUNNEL ? 18 : 5, x1: s === TUNNEL ? 82 : 95, y0: s === TUNNEL ? 50 : 36, y1: 94 }), (p, out) => Math.min(
     ...(WALLS[s] || []).map(w => Math.max(w.y0 - p.y, p.y - w.y1) * H / 100 - 24),
     minOf(trees.map(q => pxDist(p, q, W, H) - (R + 20))),
     minOf(arrive.map(q => pxDist(p, q, W, H) - (MON_RANGE + 20))),
@@ -1228,7 +1236,7 @@ function moveMonster(m, dt) {
   if (m.turn <= 0) { m.a = rand(0, Math.PI * 2); m.turn = rand(1.5, 4); }
   const x = m.x + Math.cos(m.a) * MON_SPEED * dt * 100 / W, y = m.y + Math.sin(m.a) * MON_SPEED * dt * 100 / H;
   // 창 크기가 바뀌어 이미 걸쳐 있을 때는 빠져나올 수 있게 돌담만 검사
-  const ok = x > 4 && x < 96 && y > 35 && y < 95 && (monsterFits(x, y) || (!monsterFits(m.x, m.y) && !wallAt(x, y)));
+  const ok = x > 4 && x < 96 && y > (S.stage === TUNNEL ? 46 : 35) && y < 95 && (monsterFits(x, y) || (!monsterFits(m.x, m.y) && !wallAt(x, y)));
   if (!ok) {
     m.a = rand(0, Math.PI * 2);   // 막히면 다른 방향으로
     m.x = clamp(m.x, 4.1, 95.9); m.y = clamp(m.y, 35.1, 94.9);
@@ -2775,17 +2783,19 @@ function artShop() {
   </svg>`;
 }
 
-// 물류창고 안 (키우기): 어두운 콘크리트 창고, 왼쪽 위 뚜껑 구멍으로 올라가는 사다리, 박스가 쌓인 철제 선반, 바닥 팔레트(코인 3개 진열), 흐린 전구
+// 물류창고 안 (키우기): 어두운 콘크리트 창고, 천장 뚜껑 구멍으로 올라가는 사다리, 박스가 쌓인 철제 선반, 제주물류터널 입구, 바닥 팔레트(코인 3개 진열), 흐린 전구
+// 제주시 물류창고는 사다리가 왼쪽·터널이 오른쪽, 서귀포 물류창고는 좌우를 뒤집어 사다리가 오른쪽·터널이 왼쪽이고 상자가 민트색
 function artWarehouse() {
+  const seo = S.wareFrom === SEO;
   const box = (x, y, w, h, i) => {   // 골판지 상자: 앞면, 윗면, 테이프, 송장
-    const c = ['#a8763f', '#94673a', '#b98a52', '#8a5e33'][i % 4];
-    return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" stroke="#4a3018" stroke-width="1.5"/><rect x="${x}" y="${y}" width="${w}" height="${h * .12}" fill="#000" opacity=".18"/>`
-      + `<rect x="${x + w * .44}" y="${y}" width="${w * .12}" height="${h}" fill="#d8b67a" opacity=".55"/>`
+    const c = (seo ? ['#7fd8c0', '#6cc9b0', '#96e3cf', '#5bb89f'] : ['#a8763f', '#94673a', '#b98a52', '#8a5e33'])[i % 4];
+    return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" stroke="${seo ? '#2f6f5f' : '#4a3018'}" stroke-width="1.5"/><rect x="${x}" y="${y}" width="${w}" height="${h * .12}" fill="#000" opacity=".18"/>`
+      + `<rect x="${x + w * .44}" y="${y}" width="${w * .12}" height="${h}" fill="${seo ? '#e4fff6' : '#d8b67a'}" opacity=".55"/>`
       + (i % 3 === 0 ? `<rect x="${x + w * .12}" y="${y + h * .5}" width="${w * .26}" height="${h * .22}" fill="#eee6d3" opacity=".8"/>` : '')
-      + (i % 4 === 1 ? `<text x="${x + w * .72}" y="${y + h * .72}" font-size="${h * .3}" text-anchor="middle" fill="#5a3a1a" opacity=".55">↑↑</text>` : '');
+      + (i % 4 === 1 ? `<text x="${x + w * .72}" y="${y + h * .72}" font-size="${h * .3}" text-anchor="middle" fill="${seo ? '#25594c' : '#5a3a1a'}" opacity=".55">↑↑</text>` : '');
   };
   let racks = '';
-  [[215, 470], [560, 905]].forEach(([x0, x1], r) => {   // 철제 선반 두 개, 선반마다 3단
+  [[215, 470], [530, 780]].forEach(([x0, x1], r) => {   // 철제 선반 두 개, 선반마다 3단
     racks += `<rect x="${x0}" y="70" width="10" height="392" fill="#4b5157"/><rect x="${x1 - 10}" y="70" width="10" height="392" fill="#4b5157"/>`;
     [150, 260, 370].forEach((y, k) => {
       let x = x0 + 14, i = r * 20 + k * 5;
@@ -2793,8 +2803,8 @@ function artWarehouse() {
       racks += `<rect x="${x0}" y="${y}" width="${x1 - x0}" height="9" fill="#e07b22"/><rect x="${x0}" y="${y + 9}" width="${x1 - x0}" height="3" fill="#000" opacity=".35"/>`;
     });
   });
-  let stack = '';   // 바닥에 쌓은 상자 더미 (오른쪽 앞)
-  [[880, 470, 90, 70], [890, 400, 72, 70], [905, 336, 56, 64], [790, 480, 80, 62]].forEach(([x, y, w, h], i) => { stack += box(x, y, w, h, i + 50); });
+  let stack = '';   // 바닥에 쌓은 상자 더미 (사다리 옆 앞쪽)
+  [[180, 480, 90, 70], [190, 410, 72, 70], [204, 346, 56, 64]].forEach(([x, y, w, h], i) => { stack += box(x, y, w, h, i + 50); });
   let floor = '';
   for (let i = 0; i < 9; i++) floor += `<path d="M${i * 125} 462 L${i * 125 - 160 + i * 20} 720" stroke="#000" stroke-width="2" opacity=".18"/>`;
   return `
@@ -2806,8 +2816,15 @@ function artWarehouse() {
       <linearGradient id="wShaft" x2="0" y2="1"><stop offset="0" stop-color="#cfe6ff" stop-opacity=".55"/><stop offset="1" stop-color="#cfe6ff" stop-opacity="0"/></linearGradient>
       <radialGradient id="wVignette" cx=".5" cy=".45" r=".75"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".75"/></radialGradient>
     </defs>
+    <g${seo ? ' transform="translate(1000 0) scale(-1 1)"' : ''}>
     <rect width="1000" height="462" fill="url(#wWall)"/>
     ${[0, 1, 2, 3, 4, 5, 6].map(i => `<rect x="${i * 150 - 10}" y="0" width="150" height="462" fill="none" stroke="#000" stroke-width="2" opacity=".25"/>`).join('')}
+    <!-- 제주물류터널 입구: 벽에 뚫린 아치형 굴, 안쪽으로 이어지는 길과 작은 불빛 -->
+    <path d="M808 462 V250 Q888 160 968 250 V462 Z" fill="#5a5f66"/>
+    <path d="M824 462 V258 Q888 184 952 258 V462 Z" fill="#07080a"/>
+    <path d="M846 462 L874 300 H902 L930 462 Z" fill="#26282b"/><path d="M888 462 V300" stroke="#e0b020" stroke-width="3" stroke-dasharray="14 12" opacity=".7"/>
+    ${[0, 1, 2].map(i => `<circle cx="${888}" cy="${246 + i * 18}" r="${3 - i * .7}" fill="#ffd27a" opacity="${.9 - i * .25}"/>`).join('')}
+    <path d="M808 250 Q888 160 968 250" fill="none" stroke="#e0b020" stroke-width="7" stroke-dasharray="22 16"/>
     <rect width="1000" height="34" fill="#111315"/>${[120, 380, 640, 900].map(x => `<rect x="${x}" y="30" width="60" height="8" fill="#3c4045"/>`).join('')}
     <rect y="462" width="1000" height="258" fill="url(#wFloor)"/>${floor}
     <path d="M0 462 H1000" stroke="#e0b020" stroke-width="6" stroke-dasharray="40 30" opacity=".55"/>
@@ -2818,6 +2835,10 @@ function artWarehouse() {
     ${Array.from({ length: 11 }, (_, i) => { const y = 52 + i * 40, k = y / 462; return `<path d="M${(70 - 10 * k).toFixed(1)} ${y} H${(140 + 10 * k).toFixed(1)}" stroke="#6e4524" stroke-width="7" stroke-linecap="round"/>`; }).join('')}
     <!-- 선반과 상자 -->
     ${racks}${stack}
+    </g>
+    <!-- 터널 표지판 (글자는 뒤집지 않음) -->
+    <rect x="${seo ? 52 : 828}" y="130" width="120" height="34" rx="5" fill="#1f6d3a" stroke="#e8f5ea" stroke-width="2"/>
+    <text x="${seo ? 112 : 888}" y="153" font-size="17" font-weight="700" text-anchor="middle" fill="#fff">${seo ? '◀ 물류터널' : '물류터널 ▶'}</text>
     <!-- 바닥 팔레트: 코인 3개가 놓인 자리 -->
     <rect x="330" y="588" width="420" height="16" rx="2" fill="#8a6236"/><rect x="330" y="604" width="420" height="10" fill="#5a3d1f"/>
     ${[340, 530, 720].map(x => `<rect x="${x}" y="604" width="22" height="22" fill="#6e4b28"/>`).join('')}
@@ -2826,6 +2847,37 @@ function artWarehouse() {
     <line x1="520" y1="34" x2="520" y2="92" stroke="#222" stroke-width="2"/><path d="M506 92 h28 l-6 12 h-16 Z" fill="#2c2f33"/><circle cx="520" cy="112" r="10" fill="#ffe08a"/>
     <ellipse cx="520" cy="230" rx="260" ry="230" fill="url(#wBulb)"/>
     <rect width="1000" height="720" fill="url(#wVignette)"/>
+  </svg>`;
+}
+
+// 제주물류터널 안 (키우기): 실제로는 없는 상상의 지하 터널. 둥근 콘크리트 천장, 천장 조명 줄, 왼쪽(제주시)에서 오른쪽(서귀포)으로 이어지는 길, 보도 난간
+function artTunnel() {
+  let ribs = '', lights = '', lane = '', rail = '';
+  for (let i = 0; i < 11; i++) ribs += `<path d="M${i * 100} 245 V60 Q${i * 100 + 50} 20 ${i * 100 + 100} 60" fill="none" stroke="#000" stroke-width="3" opacity=".28"/>`;
+  for (let i = 0; i < 10; i++) lights += `<rect x="${i * 100 + 30}" y="52" width="40" height="9" rx="3" fill="#ffe9b0"/><ellipse cx="${i * 100 + 50}" cy="120" rx="58" ry="90" fill="url(#tGlow)"/>`;
+  for (let i = 0; i < 13; i++) lane += `<rect x="${i * 84 - 20}" y="476" width="46" height="9" fill="#f2c230" opacity=".85"/>`;
+  for (let i = 0; i < 26; i++) rail += `<rect x="${i * 40}" y="222" width="5" height="26" fill="#8b9096"/>`;
+  return `
+  <svg class="art" viewBox="0 0 1000 720" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="tWall" x2="0" y2="1"><stop offset="0" stop-color="#16181b"/><stop offset=".6" stop-color="#30343a"/><stop offset="1" stop-color="#3b4047"/></linearGradient>
+      <linearGradient id="tRoad" x2="0" y2="1"><stop offset="0" stop-color="#2a2c2f"/><stop offset="1" stop-color="#17181a"/></linearGradient>
+      <radialGradient id="tGlow"><stop offset="0" stop-color="#ffe2a0" stop-opacity=".28"/><stop offset="1" stop-color="#ffe2a0" stop-opacity="0"/></radialGradient>
+      <linearGradient id="tEnd" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".85"/><stop offset=".12" stop-color="#000" stop-opacity="0"/><stop offset=".88" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".85"/></linearGradient>
+    </defs>
+    <rect width="1000" height="245" fill="url(#tWall)"/>${ribs}
+    <rect y="150" width="1000" height="70" fill="#4a4f56" opacity=".5"/>
+    ${[0, 1, 2, 3, 4].map(i => `<rect x="${i * 220 + 70}" y="168" width="90" height="32" rx="3" fill="#2a2d31" stroke="#5b6068"/><path d="M${i * 220 + 92} 184 h40 m-12 -8 l12 8 l-12 8" stroke="#7fd8c0" stroke-width="3" fill="none"/>`).join('')}
+    ${lights}
+    <rect y="220" width="1000" height="6" fill="#8b9096"/>${rail}
+    <rect y="245" width="1000" height="40" fill="#55595f"/><rect y="245" width="1000" height="5" fill="#777c83"/>
+    <rect y="285" width="1000" height="435" fill="url(#tRoad)"/>
+    <rect y="292" width="1000" height="5" fill="#eee" opacity=".7"/><rect y="690" width="1000" height="5" fill="#eee" opacity=".7"/>
+    ${lane}
+    ${[0, 1, 2, 3, 4, 5, 6].map(i => `<path d="M${i * 150 + 40} 330 l60 0" stroke="#fff" stroke-width="2" opacity=".08"/>`).join('')}
+    <rect x="18" y="96" width="190" height="40" rx="6" fill="#1f6d3a" stroke="#e8f5ea" stroke-width="2"/><text x="113" y="123" font-size="19" font-weight="700" text-anchor="middle" fill="#fff">◀ 제주시 물류창고</text>
+    <rect x="792" y="96" width="190" height="40" rx="6" fill="#1f6d3a" stroke="#e8f5ea" stroke-width="2"/><text x="887" y="123" font-size="19" font-weight="700" text-anchor="middle" fill="#fff">서귀포 물류창고 ▶</text>
+    <rect width="1000" height="720" fill="url(#tEnd)"/>
   </svg>`;
 }
 
@@ -2991,7 +3043,7 @@ function renderStage() {
   scene.appendChild(sky);
   const orbit = document.createElement('div'); orbit.className = 'orbit'; orbit.appendChild(sun); scene.appendChild(orbit);   // 햇무리가 하늘 아래쪽에서 잘리지 않게 따로 둠
   if (s === 0) scene.insertAdjacentHTML('beforeend', artSkyline());   // 도시 풍경 (하늘 앞, 땅 뒤)
-  if (st.art) scene.insertAdjacentHTML('beforeend', { pasture: artPasture, country: artCountry, orchard: artOrchard, seogwipo: artSeogwipo, halla: artHalla, cabin: artCabin, undersea: artUndersea, deep: artDeep, shop: artShop, warehouse: artWarehouse }[st.art]() + ([JUNGMUN, NAMWON, SEOGWIPO].includes(s) ? artCityLights() : ''));
+  if (st.art) scene.insertAdjacentHTML('beforeend', { pasture: artPasture, country: artCountry, orchard: artOrchard, seogwipo: artSeogwipo, halla: artHalla, cabin: artCabin, undersea: artUndersea, deep: artDeep, shop: artShop, warehouse: artWarehouse, tunnel: artTunnel }[st.art]() + ([JUNGMUN, NAMWON, SEOGWIPO].includes(s) ? artCityLights() : ''));
 
   if (s === 3) paintPics(drawHalla());
   if (s === SEOGWIPO) paintPics(drawFarHalla());
@@ -3024,11 +3076,23 @@ function renderStage() {
     el.onclick = e => { e.stopPropagation(); if (!S.running || S.paused || S.inQuiz) return; setTarget(MID_DOOR.x, MID_DOOR.y, { action: () => enterShop(s) }); };
     scene.appendChild(el);
   }
-  if (s === WARE) {   // 물류창고 안 왼쪽 사다리: 누르면 사다리 앞까지 걸어가서 중산간 상점으로 올라감
-    const hs = document.createElement('div'); hs.className = 'hotspot door'; hs.title = '사다리로 올라가기';
-    Object.assign(hs.style, { left: '3%', top: '8%', width: '15%', height: '58%' });
-    hs.onclick = e => { e.stopPropagation(); if (!S.running || S.paused || S.inQuiz) return; setTarget(WARE_IN.x, WARE_IN.y, { action: exitWare }); };
-    scene.appendChild(hs);
+  if (s === WARE) {   // 물류창고 안 사다리(제주시 왼쪽·서귀포 오른쪽)는 중산간 상점으로, 반대쪽 굴은 제주물류터널로
+    const seo = S.wareFrom === SEO, add = (title, left, top, w, h, to, action) => {
+      const hs = document.createElement('div'); hs.className = 'hotspot door'; hs.title = title;
+      Object.assign(hs.style, { left: left + '%', top: top + '%', width: w + '%', height: h + '%' });
+      hs.onclick = e => { e.stopPropagation(); if (!S.running || S.paused || S.inQuiz) return; const p = to(); setTarget(p.x, p.y, { action }); };
+      scene.appendChild(hs);
+    };
+    add('사다리로 올라가기', seo ? 82 : 3, 8, 15, 58, wareIn, exitWare);
+    add('제주물류터널로 들어가기', seo ? 3 : 81, 30, 16, 36, wareHole, enterTunnel);
+  }
+  if (s === TUNNEL) {   // 제주물류터널 양 끝: 왼쪽 = 제주시 물류창고, 오른쪽 = 서귀포 물류창고
+    [[0, 2, TUN_L], [92, SEO, TUN_R]].forEach(([left, to, p]) => {
+      const hs = document.createElement('div'); hs.className = 'hotspot door'; hs.title = WARE_NAMES[to].slice(5) + '로 가기';
+      Object.assign(hs.style, { left: left + '%', top: '40%', width: '8%', height: '55%' });
+      hs.onclick = e => { e.stopPropagation(); if (!S.running || S.paused || S.inQuiz) return; setTarget(p.x, p.y, { action: () => leaveTunnel(to) }); };
+      scene.appendChild(hs);
+    });
   }
   if (s === SEOGWIPO) {   // 주황 지붕 집: 비밀 상점이라 표시는 없음
     const hs = document.createElement('div'); hs.className = 'hotspot';
@@ -3596,7 +3660,7 @@ function placeCoins(s) {
   if (s === WARE) return [40, 54, 68].map(x => ({ kind: 'coin', html: COIN_SVG, name: '코인', x, y: 80, found: false }));   // 물류창고: 바닥 팔레트 위에 진열된 코인 3개
   const W = scene.clientWidth, H = scene.clientHeight, indoor = s === CABIN || s === SHOP || s === WARE;
   const box = indoor ? { x0: 20, x1: 92, y0: 68, y1: 92 } : s === 0 ? { x0: 4, x1: 96, y0: 44, y1: 90 }
-    : s === DEEP ? { x0: 20, x1: 82, y0: 40, y1: 92 } : { x0: 7, x1: 93, y0: 42, y1: 90 };
+    : s === DEEP ? { x0: 20, x1: 82, y0: 40, y1: 92 } : s === TUNNEL ? { x0: 14, x1: 86, y0: 52, y1: 90 } : { x0: 7, x1: 93, y0: 42, y1: 90 };   // 제주물류터널: 길 위
   const blocked = p => s === 0 ? RIVERS.some(r => Math.abs(p.x - r) < RIVER_HW + 2) : isCoast(s) ? nearRoad(p, 3) : (isMid(s) || s === 3) && !offWalls(s, p.y);
   const things = [...S.stages[s].items, s === DEEP ? { x: 50, y: 50 } : s === SEA2 ? { x: 30, y: 80 } : ARRIVE[s] || { x: 50, y: 88 }];   // 도착 지점도 피함
   if (s === 0) things.push(S.coatItem);
@@ -3913,15 +3977,35 @@ function enterWare(from) {   // from: 2 = 제주시 중산간, SEO = 서귀포 �
   if (shopClosed()) { showBubble('🔒 물류창고 문이 닫혀 있어요', '물류창고도 상점처럼 낮과 저녁에만 열어요.<br>낮이 되면 다시 와 주세요.'); return; }
   S.wareFrom = from;
   changeStage(WARE, null);
-  showBubble('📦 물류창고', `비밀 공간을 찾았어요! 팔레트 위에 코인이 놓여 있어요.<br>🌑 너무 어두워서 30초마다 체력이 ${WARE_DARK.join('% 또는 ')}% 줄어요 (체력 ${WARE_SAFE_HP}% 이하면 줄지 않아요)<br><small>사다리나 ◀ 버튼으로 다시 올라갈 수 있어요</small>`);
+  const seo = from === SEO;
+  showBubble('📦 물류창고', `비밀 공간을 찾았어요! 팔레트 위에 코인이 놓여 있어요.<br>🌑 너무 어두워서 30초마다 체력이 ${WARE_DARK.join('% 또는 ')}% 줄어요 (체력 ${WARE_SAFE_HP}% 이하면 줄지 않아요)`
+    + `<br>🚚 ${seo ? '왼쪽' : '오른쪽'} 굴은 ${seo ? '제주시' : '서귀포'} 물류창고로 이어지는 제주물류터널이에요<br><small>사다리나 ${seo ? '▶' : '◀'} 버튼으로 다시 올라갈 수 있어요</small>`);
 }
 function exitWare() {
   if (!S.running || S.stage !== WARE) return;
   changeStage(SHOP, S.wareFrom);   // 들어왔던 중산간 상점 안으로
   S.char = { ...WARE_DOOR }; positionChar();   // 상점 안 사다리 앞으로 올라옴
 }
-function wareDark() {   // 30초마다: 어둠 때문에 5% 또는 10% 감소. 체력이 10% 이하면 더 줄지 않음
-  if (S.stage !== WARE || S.hp <= WARE_SAFE_HP) return;
+function enterTunnel() {   // 물류창고의 굴 → 제주물류터널 (제주시에서 오면 왼쪽 끝, 서귀포에서 오면 오른쪽 끝)
+  if (!S.running || S.stage !== WARE) return;
+  const seo = S.wareFrom === SEO;
+  changeStage(TUNNEL, null);
+  S.char = { ...(seo ? TUN_R : TUN_L) }; positionChar();
+  showBubble('🚚 제주물류터널', `제주시 물류창고와 서귀포 물류창고를 잇는 비밀 터널이에요!<br>🧻 ${GREEN_NAME}과 🥫 <b style="display:inline;color:#b03030">찌그러진 캔</b>이 돌아다녀요. X(ㅌ) 키나 공격 버튼으로 주워요`
+    + `<br>🌑 이곳도 어두워서 30초마다 체력이 ${WARE_DARK.join('% 또는 ')}% 줄어요 (체력 ${WARE_SAFE_HP}% 이하면 줄지 않아요)<br><small>◀ 제주시 물류창고 · 서귀포 물류창고 ▶</small>`);
+}
+function leaveTunnel(to) {   // 제주물류터널 → 물류창고 (to: 2 = 제주시, SEO = 서귀포). 창고 안 굴 앞에 나옴
+  if (!S.running || S.stage !== TUNNEL) return;
+  S.wareFrom = to;
+  changeStage(WARE, null);
+  S.char = wareHole(to); positionChar();
+}
+function leaveUnderground() {   // 밤: 물류창고·제주물류터널에서 지금 연결된 중산간 상점을 거쳐 밖으로
+  if (S.stage === TUNNEL) leaveTunnel(S.char.x < 50 ? 2 : SEO);   // 터널에서는 가까운 쪽 창고로
+  if (S.stage === WARE) exitWare();
+}
+function wareDark() {   // 30초마다: 어둠 때문에 5% 또는 10% 감소. 체력이 10% 이하면 더 줄지 않음 (물류창고·제주물류터널)
+  if (S.stage !== WARE && S.stage !== TUNNEL || S.hp <= WARE_SAFE_HP) return;
   const d = WARE_DARK[Math.floor(Math.random() * WARE_DARK.length)];
   damage(d, `🌑 어둠 -${d}%`);
 }
@@ -4074,7 +4158,8 @@ function navMove(dir) {
   if (!S.running || S.paused || S.inQuiz) return;
   if (S.stage === CABIN) { exitCabin(); return; }   // 오두막에서는 어느 버튼이든 밖(중산간)으로
   if (S.stage === SHOP) { exitShop(); return; }     // 상점에서는 어느 버튼이든 밖(연동)으로
-  if (S.stage === WARE) { exitWare(); return; }     // 물류창고에서는 어느 버튼이든 사다리 위(중산간 상점)로
+  if (S.stage === WARE) { if (dir === wareSide()) enterTunnel(); else exitWare(); return; }   // 물류창고: 사다리 쪽 버튼 = 중산간 상점, 굴 쪽 버튼 = 제주물류터널
+  if (S.stage === TUNNEL) { leaveTunnel(dir < 0 ? 2 : SEO); return; }   // 제주물류터널: ◀ 제주시 물류창고, ▶ 서귀포 물류창고
   if (S.stage === SEA2) { if (dir < 0) exitSea(); else goDeep(); return; }   // 바다 속: 이전 = 김녕 바닷가, 다음 = 심해 협곡
   if (S.stage === DEEP) { if (dir < 0) exitDeep(); return; }                 // 심해 협곡: 이전 = 바다 속, 다음 없음
   if (inSeaArea(S.char.y)) { showBubble(...SEA_WALL_MSG); return; }   // 바다에 있을 때는 ◀ ▶ 버튼도 안 됨
@@ -4120,7 +4205,7 @@ function changeStage(ns, dong) {
   } else if (ns === CABIN) {
     S.char = { ...CABIN_IN };
   } else if (ns === WARE) {
-    S.char = { ...WARE_IN };
+    S.char = wareIn();
   } else if (ns === SHOP) {
     S.char = { ...SHOP_IN };
   } else if (ns === SEA2) {
@@ -4152,12 +4237,12 @@ function announceWeather(title = '주의', parts = []) {   // parts: 날씨 안�
   else if (isCoast(S.stage)) parts.push('🚦 해안도로는 초록불일 때 횡단보도로만 건너요! (무단횡단 시 패배)');
   if (isCoast(S.stage) && S.diff !== 'practice' && !seaFree() && !S.bought.bike) parts.push('🏊 파란 바다에서는 헤엄쳐야 해서 속도가 1/4로 느려져요');
   if (S.stage === NAMWON) parts.push('🍊 주황색 열매 나무를 누르거나 가까이에서 Z(ㅋ) 키를 누르면 감귤을 딸 수 있어요');
-  if (isMonStage(S.stage) && S.monsters.some(m => m.hp > 0)) parts.push((S.stage === SEO ? `🧻 ${BLUE_NAME}과 ${GREEN_NAME}이 돌아다녀요! 파란색은 2배, 초록색은 4배 아파요.` : S.stage === JUNGMUN ? `🧻 ${GREEN_NAME}과 🥫 <b style="display:inline;color:#b03030">찌그러진 캔</b>이 돌아다녀요! 초록색은 4배, 캔은 2배 아파요.` : '🧻 버려진 휴지조각이 돌아다녀요!') + ' 가까이 가서 X(ㅌ) 키나 공격 버튼으로 주워요');
+  if (isMonStage(S.stage) && S.monsters.some(m => m.hp > 0)) parts.push((S.stage === SEO ? `🧻 ${BLUE_NAME}과 ${GREEN_NAME}이 돌아다녀요! 파란색은 2배, 초록색은 4배 아파요.` : S.stage === JUNGMUN || S.stage === TUNNEL ? `🧻 ${GREEN_NAME}과 🥫 <b style="display:inline;color:#b03030">찌그러진 캔</b>이 돌아다녀요! 초록색은 4배, 캔은 2배 아파요.` : '🧻 버려진 휴지조각이 돌아다녀요!') + ' 가까이 가서 X(ㅌ) 키나 공격 버튼으로 주워요');
   if (parts.length) showBubble(title, parts.join('<br>'));
 }
 
 function weatherTick() {
-  if (S.stage === WARE) { wareDark(); return; }   // 물류창고: 비바람·추위 대신 어둠
+  if (S.stage === WARE || S.stage === TUNNEL) { wareDark(); return; }   // 물류창고·제주물류터널: 비바람·추위 대신 어둠
   if (STAGES[S.stage].secret) return;   // 오두막·바다 속: 비바람·추위 체력 감소 없음 (바다 속은 숨 참기 감소만)
   let d = 0; const parts = [];
   const c = coldDmg();
@@ -4277,6 +4362,7 @@ function updateHud() {
   if (S.stage === SHOP) setHTML($('#stageName'), `🏪 ${SHOP_NAMES[S.shopFrom]}`);
   else if (S.stage === CABIN) setHTML($('#stageName'), `🛖 ${CABIN_NAMES[S.cabinFrom]}`);
   else if (S.stage === WARE) setHTML($('#stageName'), `📦 ${WARE_NAMES[S.wareFrom]}`);
+  else if (S.stage === TUNNEL) setHTML($('#stageName'), '🚚 제주물류터널');
   else setHTML($('#stageName'), `${st.icon} ${st.label || S.stage + 1}. ${stageName(S.stage)}` + (S.stage === 0 ? ` · ${DONGS[zoneOf(S.char.x)].name}` : ''));
   if (STAGES[S.stage].secret) {   // 비밀 스테이지: 나가기만 가능 (빈손 패널티 없음)
     setHTML($('#prevBtn'), { [CABIN]: '◀ 오두막 나가기', [SEA2]: '◀ 바다 위로 나가기', [DEEP]: '◀ 위로 올라가기', [SHOP]: '◀ 상점 나가기', [WARE]: '◀ 사다리로 올라가기' }[S.stage]);
@@ -4286,6 +4372,12 @@ function updateHud() {
       : '다음으로 ▶');
     $('#prevBtn').disabled = false;
     $('#nextBtn').disabled = !deepOpen;
+    if (S.stage === WARE) {   // 물류창고: 사다리 쪽 = 중산간 상점, 굴 쪽 = 제주물류터널 (서귀포는 좌우가 반대)
+      const up = '사다리로 올라가기', tun = '제주물류터널';
+      setHTML($('#prevBtn'), '◀ ' + (wareSide() > 0 ? up : tun)); setHTML($('#nextBtn'), (wareSide() > 0 ? tun : up) + ' ▶');
+      $('#nextBtn').disabled = false;
+    }
+    if (S.stage === TUNNEL) { setHTML($('#prevBtn'), '◀ 제주시 물류창고'); setHTML($('#nextBtn'), '서귀포 물류창고 ▶'); $('#nextBtn').disabled = false; }
   } else {
     const warn = count(S.stage) === 0 && !rpg() ? '<small>❤️ -10%</small>' : '';
     setHTML($('#prevBtn'), '◀ 이전으로' + warn);
