@@ -3471,7 +3471,7 @@ function showBubble(title, body) {
   els.bubble.innerHTML = `<b>${title}</b>${body}`;
   els.bubble.style.display = 'block';
   clearTimeout(bubbleTimer);
-  bubbleTimer = setTimeout(() => { if (els.bubble) els.bubble.style.display = 'none'; }, 4200);
+  bubbleTimer = setTimeout(() => { if (els.bubble) els.bubble.style.display = 'none'; }, rpg() ? 3150 : 4200);   // 키우기: 게임을 덜 가리게 3/4 길이
 }
 
 function heal(n, label) {
@@ -4139,15 +4139,17 @@ function updateHud() {
   const p = 1 - S.remaining / S.total;   // 키우기 모드의 시간은 시계를 사야 보임
   if (rpg()) setHTML($('#timer'), !S.bought.watch ? '' : `${dayPart().icon} ${dayCount()}일째 ${dayPart().name}`);
   else setHTML($('#timer'), `${p < 0.6 ? '☀️' : p < 0.85 ? '🌇' : '🌙'} ${fmt(S.remaining)}`);
+  const coinHTML = `<span title="모은 코인" style="color:#b57a00;font-weight:800">${COIN_SVG} ${S.coins}</span>`;
   $('#season').hidden = !rpg();
   if (rpg()) {   // 계절 막대: 1년(120일) 중 지금 위치. 시계가 없어도 보임
     const se = season(), year = (dayIndex() % (SEASON_DAYS * 4) + dayTime() / DAY_CYCLE) / (SEASON_DAYS * 4) * 100;
-    setHTML($('#season'), `<span>${se.icon} ${se.name} ${seasonDay()}/${SEASON_DAYS}일</span><span class="season-bar" title="봄 · 여름 · 가을 · 겨울 (계절마다 ${SEASON_DAYS}일)">${SEASONS.map(x => `<i class="${x === se ? 'now' : ''}" style="background:${x.color}"></i>`).join('')}<b style="left:${year.toFixed(1)}%"></b></span>`);
+    setHTML($('#season'), `<span>${se.icon} ${se.name} ${seasonDay()}/${SEASON_DAYS}일</span><span class="season-bar" title="봄 · 여름 · 가을 · 겨울 (계절마다 ${SEASON_DAYS}일)">${SEASONS.map(x => `<i class="${x === se ? 'now' : ''}" style="background:${x.color}"></i>`).join('')}<b style="left:${year.toFixed(1)}%"></b></span>` + coinHTML);   // 코인은 계절 막대 오른쪽
   }
-  setHTML($('#progress'), STAGES.slice(0, MAIN).map((st, i) => {
+  $('#progress').hidden = rpg();   // 키우기: 수집품 현황은 화면을 복잡하게 해서 숨김
+  if (!rpg()) setHTML($('#progress'), STAGES.slice(0, MAIN).map((st, i) => {
     const n = count(i);
     return `<span style="${n >= GOALS[i] ? 'color:#2a9d8f;font-weight:700' : ''}">${st.icon} ${Math.min(n, GOALS[i])}/${GOALS[i]}</span>`;
-  }).join(' · ') + ` · <span title="모은 코인" style="color:#b57a00;font-weight:800">${COIN_SVG} ${S.coins}</span>`);
+  }).join(' · ') + ` · ${coinHTML}`);
 
   const st = STAGES[S.stage];
   if (S.stage === SHOP) setHTML($('#stageName'), `🏪 ${SHOP_NAMES[S.shopFrom]}`);
