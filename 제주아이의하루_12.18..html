@@ -160,6 +160,7 @@
   .monster.hit .mon-body { animation:monHit .25s; }
   @keyframes monHit { 30% { transform:translateX(-6px) scale(.88); } 70% { transform:translateX(6px); } }
   .monster.dead { opacity:0; }
+  .mon-shot.leaf { background:#e0702a !important; border-color:#7a2410 !important; border-radius:60% 10% 60% 10% !important; }
   .mon-shot.can { background:#d5d9de !important; border-color:#6b7078 !important; }
   .mon-shot.green { background:#9be096 !important; border-color:#2c7a3a !important; }
   .mon-shot.blue { background:#8fc4ff !important; border-color:#2c5ea8 !important; }
@@ -675,7 +676,7 @@ const MAIN = 4;   // 진행도·도감·지도에 쓰는 정규 스테이지 수
 const CABIN = 4;  // 비밀 스테이지 번호
 const SEO = 8;    // 5스테이지 서귀포 중산간 (키우기 모드에만)
 const ORUM = 15;  // 키우기: 한라산(3)을 4-1 성판악으로 부르고, 그 다음에 4-2 붉은오름이 이어짐
-STAGES[ORUM].items = STAGES[3].items;   // 붉은오름 수집물도 한라산과 같음
+// 붉은오름에는 수집물이 없음 (STAGES의 items는 빈 배열)
 function isHalla(s) { return s === 3 || s === ORUM; }   // 한라산 규칙(절벽·추위·눈보라·그림)이 같은 곳
 function stageLabel(s) { return rpg() && s === 3 ? '4-1' : STAGES[s].label || s + 1; }
 const JUNGMUN = 9, NAMWON = 10, SEONGSAN = 11, SEOGWIPO = 12;   // 6스테이지 중문 입구, 7스테이지 남원읍, 8스테이지 성산 일출봉, 9스테이지 서귀포 시내 (키우기 모드에만)
@@ -1165,7 +1166,7 @@ function avoidObstacles(cx, cy, vx, vy, goal, W, H) {
 
 /* ---------------- 3스테이지 휴지조각 몬스터 (무단 투기된 쓰레기 줍기) ---------------- */
 // 스스로 느리게 아무 방향으로나 돌아다님(추격하지 않음). 돌담은 못 넘고 계단 등산로로만 오르내림
-function isMonStage(s) { return isMid(s) || s === JUNGMUN || s === TUNNEL; }   // 제주시 중산간(흰 휴지), 키우기의 서귀포 중산간(파란·초록 휴지), 중문 입구(초록 휴지)
+function isMonStage(s) { return isMid(s) || s === JUNGMUN || s === TUNNEL || (s === ORUM && S.leafOn); }   // 제주시 중산간(흰 휴지), 키우기의 서귀포 중산간(파란·초록 휴지), 중문 입구(초록 휴지), 가을에 들어온 붉은오름(낙엽)
 const MON_SPEED = 45;                     // 걷는 속도 (px/초, 아이는 260)
 const MON_HIT = [20, 40];                 // X키 한 번에 줄어드는 몬스터 체력(%)
 const MON_REACH = 70;                     // X키 공격이 닿는 거리(px)
@@ -1191,17 +1192,27 @@ const MON_CAN_SVG = `<svg viewBox="0 0 48 52"><path d="M10 11 L37 7 L39 18 L33 2
   <path d="M15 24 L21 27 M33 23 L27 26.5" stroke="#2b2a33" stroke-width="2" stroke-linecap="round"/>
   <circle cx="19.5" cy="30" r="2.5" fill="#2b2a33"/><circle cx="29" cy="29.6" r="2.5" fill="#2b2a33"/>
   <path d="M20 36.5 Q24.5 33 29 36.2" fill="none" stroke="#2b2a33" stroke-width="2" stroke-linecap="round"/></svg>`;
+// 낙엽 (키우기 · 가을의 붉은오름): 붉게 물든 단풍잎. 스스로 움직이지 않음
+const MON_LEAF_SVG = `<svg viewBox="0 0 48 50"><path d="M24 46 L24 49" stroke="#6b3a1c" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M24 2 L28.5 12 L36.5 7 L34.5 17.5 L45 16.5 L38.5 25 L44.5 31.5 L33.5 32 L35.5 42.5 L26.5 36.5 L24 46 L21.5 36.5 L12.5 42.5 L14.5 32 L3.5 31.5 L9.5 25 L3 16.5 L13.5 17.5 L11.5 7 L19.5 12 Z"
+  fill="#d9481f" stroke="#7a2410" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M24 44 V10 M24 33 L12 22 M24 33 L36 22 M24 37 L15 39 M24 37 L33 39" fill="none" stroke="#a8331a" stroke-width="1.2" stroke-linecap="round" opacity=".7"/>
+  <path d="M15 20 L21 23 M33 20 L27 23" stroke="#3a1a10" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="19" cy="26" r="2.4" fill="#2b1a14"/><circle cx="29" cy="26" r="2.4" fill="#2b1a14"/>
+  <path d="M20 33 Q24 30 28 33" fill="none" stroke="#3a1a10" stroke-width="2" stroke-linecap="round"/></svg>`;
 // 몬스터 종류: 공격력, 키우기에서 주울 때의 코인(확률·개수)과 경험치. 지역이 아니라 종류를 따름
 const MON_KINDS = {
   white: { svg: MON_SVG, dmg: MON_DMG, chance: 0.5, coin: 1, exp: 1 },
   blue:  { svg: MON_BLUE_SVG, dmg: MON_DMG * 2, chance: 0.5, coin: 2, exp: 3 },
   green: { svg: MON_GREEN_SVG, dmg: MON_DMG * 4, chance: 0.25, coin: 5, exp: 5 },
   can:   { svg: MON_CAN_SVG, dmg: MON_DMG * 2, chance: 0.5, coin: 3, exp: [2, 5], hp: 200, name: '캔', icon: '🥫' },   // 경험치는 2~5 중 무작위
+  leaf:  { svg: MON_LEAF_SVG, dmg: MON_DMG * 4 * 3, chance: 0, coin: 0, exp: 10, name: '낙엽', icon: '🍂', still: true },   // 초록 휴지의 3배로 아픔. 코인 없음, 움직이지 않음
 };
 function monKinds(s) {   // 그 지역에 나오는 몬스터들
   if (s === SEO) return ['blue', 'blue', 'green'];
   if (s === JUNGMUN) return ['green', 'green', 'can'];
   if (s === TUNNEL) return ['green', 'green', 'can', 'can'];   // 제주물류터널: 초록 휴지조각·찌그러진 캔 2마리씩
+  if (s === ORUM) return ['leaf', 'leaf'];   // 키우기 · 가을의 붉은오름: 낙엽 2장
   return Array({ practice: 1, fun: 2, hot: 4, rpg: 2 }[S.diff]).fill('white');
 }
 
@@ -1265,7 +1276,7 @@ function monsterTick(dt) {
   if (!isMonStage(S.stage) || !canPlay()) return;
   for (const m of S.monsters) {
     if (m.hp <= 0) continue;
-    moveMonster(m, dt);
+    if (!MON_KINDS[m.kind].still) moveMonster(m, dt);   // 낙엽은 제자리
     if (m.shot) {                                   // 날아가는 휴지 뭉치
       m.shot.t += dt;
       const p = Math.min(1, m.shot.t / MON_FLY);
@@ -1320,6 +1331,10 @@ function attackMonster() {
   const el = m.el; el.classList.add('dead'); setTimeout(() => el.remove(), 400);
   const left = S.monsters.filter(o => o.hp > 0).length;
   const name = kind.name || '휴지';
+  if (kind.still) {   // 낙엽: 쓰레기가 아니라 치우는 것
+    showBubble(`${kind.icon} ${name}${endsWithBatchim(name) ? '을' : '를'} 치웠다!`, (left ? `${stageName(S.stage)}에 ${name}이 아직 ${left}장 남아 있어요.` : `${stageName(S.stage)} 길이 깨끗해졌어요!`) + exp);
+    return;
+  }
   showBubble(`${kind.icon || '🧻'} 버려진 ${name}${endsWithBatchim(name) ? '을' : '를'} 주웠다!`, (coin ? `${COIN_SVG} ${name} 속에서 ${coin}코인을 찾았어요!<br>` : '') + (left ? `${stageName(S.stage)}에 쓰레기가 아직 ${left}개 남아 있어요.`
     : `${stageName(S.stage)}${endsWithBatchim(stageName(S.stage)) ? '이' : '가'} 깨끗해졌어요! 쓰레기는 꼭 쓰레기통에 버려요.`) + exp);
 }
@@ -1466,7 +1481,7 @@ function startGame(dongIdx) {
   S.danger = null;   // 비가 갑자기 왔을 때 탈출 유예 상태
 
   // 2~4스테이지: 5개씩
-  for (const s of rpg() ? [1, 2, 3, ORUM] : [1, 2, 3]) {   // 키우기: 붉은오름에도 한라산과 같은 수집물
+  for (const s of [1, 2, 3]) {   // 키우기의 붉은오름에는 수집물이 없음
     // 김녕 바닷가 수집물은 해안도로 위(와 바로 옆)에는 두지 않음
     // 중산간 돌담·한라산 절벽에도 두지 않음
     const pts = spread(5, 7, 93, 40, 90, [{ x: 50, y: 88 }], 13, s === 1 ? p => !nearRoad(p, 3) : p => offWalls(s, p.y) && !(s === 2 && rpg() && (Math.abs(p.x - MID_SHOP.x) < 12 && p.y < 58 || nearSign(2, p, 20))));
@@ -2511,10 +2526,10 @@ const TRAILS = [   // 등산로 (1000x720 기준): 계단(WALLS[3])끼리 이음
   [[160, 526], [165, 476], [305, 480], [320, 416]], [[820, 526], [815, 476], [695, 480], [680, 416]],
   [[320, 362], [325, 346], [400, 350], [455, 336]], [[680, 362], [675, 346], [600, 350], [545, 336]],
 ];
-let hallaPics = { key: '' };
-function drawHalla() {   // 산(peak)과 앞쪽 땅(land)을 따로 그림. 분출할 때는 산만 흔들리고 용암이 그 사이에 흐름
+let hallaPics = { key: '' }, orumPics = { key: '' };   // 한라산(성판악)과 붉은오름 그림을 따로 보관
+function drawHalla(orum = false) {   // orum: 붉은오름(단풍 숲과 붉은 낙엽 바닥). 산(peak)과 앞쪽 땅(land)을 따로 그림. 분출할 때는 산만 흔들리고 용암이 그 사이에 흐름
   const [W, H] = sceneSize(), r = clamp(Math.sqrt(480000 / (W * H)), 1, Math.min(2, window.devicePixelRatio || 1)), w = Math.round(W * r), h = Math.round(H * r), key = w + 'x' + h;
-  if (hallaPics.key === key) return hallaPics;
+  if (orum ? orumPics.key === key : hallaPics.key === key) return orum ? orumPics : hallaPics;
   const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const sc = 1000 / w, sy = 720 / h, m = (W > 640 ? 1 : 1.7) / r, mix = (a, b, t) => a + (b - a) * t, st = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   noiseAt(0, 0);
@@ -2535,7 +2550,7 @@ function drawHalla() {   // 산(peak)과 앞쪽 땅(land)을 따로 그림. 분�
     const Y = y * sy, q = y * w + x, o = q * 4, cover = clamp((Y - top[x]) / sy + .5, 0, 1); if (!cover) continue;
     const g = G[q], f = N[q], s = (G[y * w + Math.min(w - 1, x + e)] - G[y * w + Math.max(0, x - e)]) / m * 1.5 + (G[Math.min(ph - 1, y + e) * w + x] - G[q]) / m * 1.1;
     const alt = (Y - 110) / 240 + (f - .5) * .3, dry = st(.34, .6, alt), wood = st(.62, .86, alt + (g - 1.1) * .12);
-    let R = mix(mix(118, 126, dry), 62, wood), Gc = mix(mix(112, 118, dry), 84, wood), B = mix(mix(110, 82, dry), 58, wood), L = clamp(.82 + s * 2.2, .34, 1.42);
+    let R = mix(mix(118, 126, dry), orum ? 128 : 62, wood), Gc = mix(mix(112, 118, dry), orum ? 70 : 84, wood), B = mix(mix(110, 82, dry), orum ? 40 : 58, wood), L = clamp(.82 + s * 2.2, .34, 1.42);
     const k = .82 + noiseAt(x * m * .55, y * m * .6) * .36; R *= k; Gc *= k; B *= k;
     if (wood > .2) L *= mix(1, .7 + noiseAt(x * m * .33 + 9, y * m * .42) * .62, wood);   // 멀리 보이는 나무 우듬지
     const sn = st(-.03, .07, .44 - alt * 1.05 + (1.05 - g) * .42 + (f - .5) * .5 - Math.max(0, Math.abs(s) - .2) * .5);   // 눈: 높은 곳과 골짜기
@@ -2582,11 +2597,19 @@ function drawHalla() {   // 산(peak)과 앞쪽 땅(land)을 따로 그림. 분�
     }
     if (!done) {
       const g0 = st(.35, .68, fbm(u * .02 + 5, v * .035 + 60, 3)), bl = noiseAt(x * m * .85, yy * m * .34), tall = .84 + bl * .28 + (f - .5) * .4, wood = st(352, 334, Y + (f - .5) * 16);
-      R = mix(mix(112, 156, g0), 52, wood); Gc = mix(mix(130, 142, g0), 80, wood); B = mix(mix(70, 92, g0), 48, wood);
+      R = mix(mix(112, 156, g0), orum ? 132 : 52, wood); Gc = mix(mix(130, 142, g0), orum ? 66 : 80, wood); B = mix(mix(70, 92, g0), orum ? 34 : 48, wood);   // 붉은오름: 숲이 단풍색
       let L = clamp(.95 + s * 1.05, .62, 1.28) * tall; if (wood > .1) L *= mix(1, .62 + noiseAt(x * m * .3, yy * m * .4) * .75, wood);
       R *= L; Gc *= L; B *= L;
       const rk = st(.64, .7, fbm(u * .034 + 44, v * .075 + 21, 4));   // 풀 사이로 드러난 현무암
       if (rk > 0) { const l = clamp(.75 + s * 3, .35, 1.5) * (.72 + noiseAt(x * m * .5, yy * m * .5) * .5); R = mix(R, 128 * l, rk); Gc = mix(Gc, 124 * l, rk); B = mix(B, 120 * l, rk); }
+      if (orum) {   // 붉은오름 1층(맨 아래 절벽 밑): 붉은·주황·갈색 낙엽이 수북이 깔린 바닥
+        const bot = cliffs[cliffs.length - 1].bt[x];
+        if (Y > bot) {
+          const cov = st(bot + 4, bot + 26, Y) * st(.22, .5, fbm(u * .06 + 13, v * .09 + 71, 3) + noiseAt(x * m * .7, yy * m * .7) * .3);
+          const hu = noiseAt(x * m * .16 + 50, yy * m * .2 + 7), c = hu < .38 ? [178, 44, 26] : hu < .7 ? [208, 94, 32] : [138, 70, 36], l = (.72 + noiseAt(x * m * 1.1 + 3, yy * m * 1.1) * .46) * clamp(.95 + s * 1.2, .7, 1.2);
+          R = mix(R, c[0] * l, cov); Gc = mix(Gc, c[1] * l, cov); B = mix(B, c[2] * l, cov);
+        }
+      }
       const sn = st(.625, .675, fbm(u * .013 + 92, v * .042 + 3, 4) + (.5 - f) * .05 - wood * .04);   // 응달에 남은 눈
       if (sn > 0) { const l = clamp(.93 + s * 1.1, .7, 1.04); R = mix(R, 242 * l, sn); Gc = mix(Gc, 247 * l, sn); B = mix(B, 253 * (l * .85 + .15), sn); }
       const jx = clamp(Math.round(x + (f - .5) * 18 * r), 0, w - 1), jy = clamp(Math.round(yy + (bl - .5) * 5 * r), 0, h - 1);
@@ -2607,13 +2630,14 @@ function drawHalla() {   // 산(peak)과 앞쪽 땅(land)을 따로 그림. 분�
     li.data[o] = R; li.data[o + 1] = Gc; li.data[o + 2] = B; li.data[o + 3] = cover * 255;
   }
   lc.putImageData(li, 0, y0);
-  return hallaPics = { key, peak, land };
+  return orum ? (orumPics = { key, peak, land }) : (hallaPics = { key, peak, land });
 }
 function paintPics(p) {   // 미리 계산한 그림을 장면의 자리(data-pic)에 옮김
   scene.querySelectorAll('canvas[data-pic]').forEach(c => { const s = p[c.dataset.pic]; c.width = s.width; c.height = s.height; c.getContext('2d').drawImage(s, 0, 0); });
 }
 function artHalla() {
   const [W, H] = sceneSize(), n1 = v => +v.toFixed(1), u = H / 480, sx = clamp(W / 956, .55, 1), R = i => prand(i + 23000);
+  const orum = S.stage === ORUM;   // 붉은오름: 초록 나무를 모두 주황·갈색 단풍으로, 1층 바닥에 붉은 낙엽
   // 구상나무: 층층이 처진 가지, 가지 위에 얹힌 눈
   const conifer = (x, y, h, i, snow) => {
     const q = h * .3 * Math.max(.8, sx); let dark = '', lit = '', sn = '';
@@ -2623,7 +2647,8 @@ function artHalla() {
       l += `L${n1(x - w)} ${n1(b + 1)} L${n1(x - w * .6)} ${n1(b - h * .025)} L${n1(x - w * .35)} ${n1(b)} Z `; dark += d + 'Z '; lit += l;
       if (snow) sn += `M${n1(x)} ${n1(t + h * .03)} L${n1(x - w * .92)} ${n1(b - h * .012)} Q${n1(x - w * .6)} ${n1(b - h * .075)} ${n1(x - w * .42)} ${n1(b - h * .045)} Q${n1(x - w * .2)} ${n1(b - h * .1)} ${n1(x + w * .08)} ${n1(b - h * .06)} Q${n1(x + w * .4)} ${n1(b - h * .075)} ${n1(x + w * .8)} ${n1(b - h * .02)} Z `;
     }
-    const c = snow ? ['#1f3a2c', '#3c5f48'] : [['#1f3b27', '#3f6a40'], ['#27452a', '#4d7443'], ['#2d4a2c', '#5a7d45']][i % 3];
+    const c = orum ? (snow ? ['#5a3418', '#8a5528'] : [['#7a3f14', '#c0661f'], ['#5e3517', '#94572a'], ['#8a4a12', '#d8862c']][i % 3])
+      : snow ? ['#1f3a2c', '#3c5f48'] : [['#1f3b27', '#3f6a40'], ['#27452a', '#4d7443'], ['#2d4a2c', '#5a7d45']][i % 3];
     return `<ellipse cx="${n1(x + h * .1)}" cy="${n1(y + 1)}" rx="${n1(q * 1.05)}" ry="${n1(h * .05)}" fill="#141f14" opacity=".4"/><path d="M${n1(x)} ${n1(y)} V${n1(y - h * .2)}" stroke="#4b3827" stroke-width="${n1(h * .06)}"/><path d="${dark}" fill="${c[0]}"/><path d="${lit}" fill="${c[1]}" opacity=".75"/>${snow ? `<path d="${sn}" fill="#f1f6fa" opacity=".93"/>` : ''}`;
   };
   // 넓은잎나무: 초록 잎과 노랗게 물든 잎
@@ -2641,13 +2666,18 @@ function artHalla() {
   for (let i = 0; i < 70; i++) back += conifer(W * (i + R(i + 900)) / 70, H * (.452 + R(i + 1000) * .014), (13 + R(i + 1100) * 9) * u, i + 200, i % 4 === 0);
   for (let i = 0; i < 34; i++) {
     const x = (i * 31 + prand(i) * 14) / 1000 * W, y = (330 + Math.sin(i * 0.7) * 14 + prand(i + 50) * 10) / 720 * H, h = (31 + prand(i + 80) * 17) * u, kind = ORDERS[Math.floor(prand(Math.floor(i / 3) + 900) * 6)][i % 3];
-    trees += kind === 0 ? conifer(x, y, h * 1.12, i, true) : kind === 1 ? (i % 2 ? conifer(x, y, h * 1.05, i, false) : broad(x, y, h, i, ['#25482a', '#336034', '#4a7a3d', '#6c9a4c'])) : broad(x, y, h, i, ['#74531c', '#9c7424', '#c09734', '#dcbc62']);
+    trees += kind === 0 ? conifer(x, y, h * 1.12, i, true) : kind === 1 ? (i % 2 ? conifer(x, y, h * 1.05, i, false) : broad(x, y, h, i, orum ? ['#8a3c10', '#b85a18', '#d9782a', '#eea04a'] : ['#25482a', '#336034', '#4a7a3d', '#6c9a4c'])) : broad(x, y, h, i, ['#74531c', '#9c7424', '#c09734', '#dcbc62']);
   }
   let tufts = '', light = '';   // 마른 풀포기
   for (let i = 0; i < 80; i++) {
     const p = R(i + 1200), Y = i % 3 ? 606 + p * 108 : 436 + p * 76, x = R(i + 1300) * W, y = Y / 720 * H, h = (3 + (Y - 400) / 320 * 9) * u;
     if (TRAILS.some(c => c.some(q => Math.abs(q[0] / 1000 * W - x) < 34 * sx && Math.abs(q[1] - Y) < 44)) || (Y > 650 && Math.abs(x / W - .5) < .14)) continue;
     for (let k = 0; k < 7; k++) { const a = `M${n1(x + k * h * .14)} ${n1(y)} q${n1((k - 3) * h * .06)} ${n1(-h * .5)} ${n1((k - 3) * h * .22)} ${n1(-h * (.7 + R(i * 7 + k + 1400) * .5))} `; if (k % 2) light += a; else tufts += a; }
+  }
+  let leaves = '';   // 붉은오름 1층 바닥에 흩어진 낙엽 (맨 아래 절벽 밑)
+  if (orum) for (let i = 0; i < 110; i++) {
+    const x = R(i + 1500) * W, y = (WALLS[3][1].y1 / 100 + .04 + R(i + 1600) * (.97 - WALLS[3][1].y1 / 100 - .04)) * H, z = (2.4 + R(i + 1700) * 2.2) * u * Math.max(.8, sx);
+    leaves += `<path d="M0 ${n1(-z)} Q${n1(z * .8)} ${n1(-z * .2)} 0 ${n1(z)} Q${n1(-z * .8)} ${n1(-z * .2)} 0 ${n1(-z)}Z" transform="translate(${n1(x)} ${n1(y)}) rotate(${Math.round(R(i + 1800) * 360)})" fill="${['#b8321e', '#d0491f', '#e0702a', '#9a4a22', '#c2581c'][i % 5]}" opacity=".92"/>`;
   }
   // 분출 모습 (E키를 눌러 장면에 erupt가 붙었을 때만 보임): 연기·불덩이·용암 기둥은 산 뒤, 흘러내리는 용암은 산 앞
   let smoke = '', bombs = '';
@@ -2667,7 +2697,7 @@ function artHalla() {
     svg(`<g class="lava" fill="none" stroke-linecap="round">${flows.map(d => `<path d="${d}" stroke="#c92a0a" stroke-width="13"/><path d="${d}" stroke="#ff7a1f" stroke-width="8"/><path class="lava-flow" d="${d}" stroke="#ffd54a" stroke-width="3.5"/>`).join('')}
       <ellipse cx="502" cy="109" rx="32" ry="5.5" fill="#ff5a1f"/><ellipse cx="502" cy="109" rx="20" ry="3" fill="#ffd54a"/></g>`, 'peak') +
     svg(back, '', `${W} ${H}`) + '<canvas class="art" data-pic="land"></canvas>' +
-    svg(`${trees}<path d="${tufts}" stroke="#6f6a3a" stroke-width="1.1" fill="none"/><path d="${light}" stroke="#c2b473" stroke-width="1" fill="none"/>`, '', `${W} ${H}`);
+    svg(`${leaves}${trees}<path d="${tufts}" stroke="#6f6a3a" stroke-width="1.1" fill="none"/><path d="${light}" stroke="#c2b473" stroke-width="1" fill="none"/>`, '', `${W} ${H}`);
 }
 
 // 상점 안: 차양, 왼쪽 출입문, 상품 선반, 계산대
@@ -3052,7 +3082,7 @@ function renderStage() {
   if (s === 0) scene.insertAdjacentHTML('beforeend', artSkyline());   // 도시 풍경 (하늘 앞, 땅 뒤)
   if (st.art) scene.insertAdjacentHTML('beforeend', { pasture: artPasture, country: artCountry, orchard: artOrchard, seogwipo: artSeogwipo, halla: artHalla, cabin: artCabin, undersea: artUndersea, deep: artDeep, shop: artShop, warehouse: artWarehouse, tunnel: artTunnel }[st.art]() + ([JUNGMUN, NAMWON, SEOGWIPO].includes(s) ? artCityLights() : ''));
 
-  if (isHalla(s)) paintPics(drawHalla());
+  if (isHalla(s)) paintPics(drawHalla(s === ORUM));
   if (s === SEOGWIPO) paintPics(drawFarHalla());
   if (WALLS[s]) scene.insertAdjacentHTML('beforeend', artWalls(s) + (isMid(s) ? artCityLights() : ''));   // 돌담·절벽과 계단 등산로 (중산간은 밤의 창문 불빛도)
 
@@ -4200,6 +4230,7 @@ function changeStage(ns, dong) {
   const from = S.stage;
   S.stage = ns;
   if (changed) { S.stay = 0; S.diveT = 0; S.bees = null; S.benchT = -1; S.shopArmed = true; }
+  if (changed && ns === ORUM) S.leafOn = rpg() && season().id === 'autumn';   // 붉은오름에 들어올 때 가을이면 낙엽이 새 자리에 생김
   if (changed && rpg()) {   // 키우기: 지역에 들어갈 때마다 코인이 새 자리에, 중산간에는 몬스터도 다시 생김
     S.coinItems[ns] = placeCoins(ns);
     if (isMonStage(ns)) S.monsters = placeMonsters(ns);
@@ -4244,7 +4275,7 @@ function announceWeather(title = '주의', parts = []) {   // parts: 날씨 안�
   else if (isCoast(S.stage)) parts.push('🚦 해안도로는 초록불일 때 횡단보도로만 건너요! (무단횡단 시 패배)');
   if (isCoast(S.stage) && S.diff !== 'practice' && !seaFree() && !S.bought.bike) parts.push('🏊 파란 바다에서는 헤엄쳐야 해서 속도가 1/4로 느려져요');
   if (S.stage === NAMWON) parts.push('🍊 주황색 열매 나무를 누르거나 가까이에서 Z(ㅋ) 키를 누르면 감귤을 딸 수 있어요');
-  if (isMonStage(S.stage) && S.monsters.some(m => m.hp > 0)) parts.push((S.stage === SEO ? `🧻 ${BLUE_NAME}과 ${GREEN_NAME}이 돌아다녀요! 파란색은 2배, 초록색은 4배 아파요.` : S.stage === JUNGMUN || S.stage === TUNNEL ? `🧻 ${GREEN_NAME}과 🥫 <b style="display:inline;color:#b03030">찌그러진 캔</b>이 돌아다녀요! 초록색은 4배, 캔은 2배 아파요.` : '🧻 버려진 휴지조각이 돌아다녀요!') + ' 가까이 가서 X(ㅌ) 키나 공격 버튼으로 주워요');
+  if (isMonStage(S.stage) && S.monsters.some(m => m.hp > 0)) parts.push((S.stage === SEO ? `🧻 ${BLUE_NAME}과 ${GREEN_NAME}이 돌아다녀요! 파란색은 2배, 초록색은 4배 아파요.` : S.stage === JUNGMUN || S.stage === TUNNEL ? `🧻 ${GREEN_NAME}과 🥫 <b style="display:inline;color:#b03030">찌그러진 캔</b>이 돌아다녀요! 초록색은 4배, 캔은 2배 아파요.` : S.stage === ORUM ? '🍂 가을 붉은오름에 <b style="display:inline;color:#b8431c">낙엽</b>이 쌓여 있어요! 움직이지는 않지만 초록 휴지보다 3배 아파요.' : '🧻 버려진 휴지조각이 돌아다녀요!') + (S.stage === ORUM ? ' 가까이 가서 X(ㅌ) 키나 공격 버튼으로 치워요' : ' 가까이 가서 X(ㅌ) 키나 공격 버튼으로 주워요'));
   if (parts.length) showBubble(title, parts.join('<br>'));
 }
 
@@ -4554,7 +4585,7 @@ function end(type, reason) {
     `${DIFF_NAME[S.diff]} · ${job().icon} ${job().name} · 출발: ${DONGS[S.startDong].name}<br>` +
     `남은 체력 ${S.hp}% · ${rpg() ? `⭐ 레벨 ${S.level}${isNative() ? ' 🧡 제주 토박이' : ''} · 여행 ${dayCount()}일째` : `남은 시간 ${fmt(S.remaining)}`} · 등산복 ${S.coat ? '🧥 찾음' : '못 찾음'}` +
     (S.raincoat ? (S.job === 'beekeeper' ? ' · ☔ 비옷(처음부터)' : ' · ☔ 비옷 찾음') : '') + '<br>' +
-    (rpg() ? [0, 1, 2, 3, ORUM] : [0, 1, 2, 3]).map(i => `${STAGES[i].icon} ${count(i)}개`).join(' · ') + '<br><b>📖 나의 도감</b>';
+    [0, 1, 2, 3].map(i => `${STAGES[i].icon} ${count(i)}개`).join(' · ') + '<br><b>📖 나의 도감</b>';
   const got = S.stages.flatMap(s => s.items.filter(i => i.found));
   $('#endDogam').innerHTML = got.length ? got.map(i => `<span>${i.emoji} ${i.name}</span>`).join('') : '<span>아직 모은 게 없어요</span>';
   setTimeout(() => openModal('endModal'), type === 'win' ? 700 : 300);
