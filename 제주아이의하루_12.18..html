@@ -427,7 +427,7 @@
         • 재미·매운맛 난이도에선 김녕 바닷가의 파란 바다를 헤엄쳐야 해서 느려져요 🏊<br>
         • 김녕 바닷가에서 옆 지역으로 가려면 모래사장으로 나와야 해요. 바다에서는 옆으로 나갈 수 없어요.<br>
         • 비가 오기 시작할 때 건천이나 바다 안에 있으면 위험해요! 비 오는 김녕 바다는 파도가 높아 못 들어가요.<br>
-        • 김녕 해안도로는 🚦 초록불일 때 횡단보도로만 건너요. 무단횡단하면 바로 패배!<br>
+        • 김녕 해안도로는 🚦 초록불일 때 횡단보도로만 건너요. 무단횡단하면 바로 패배! (키우기에서 걸어서 건널 때는 두 번까지 경고와 -1,000점, 세 번째에 패배)<br>
         • 중산간의 나무 🌳는 지나갈 수 없어요. 어느 나무엔 벌집 🐝이 숨어 있대요!<br>
         • 🧻 중산간에 누가 버린 <b>휴지조각 몬스터</b>가 돌아다녀요! 가까이 다가가 <b>X(ㅌ)</b> 키나 화면 아래 <b>공격 버튼</b>을 여러 번 눌러 주워요. 곁에 오래 있으면 휴지를 던져 ❤️ -5%<br>
         • 💰 지역마다 떨어져 있는 작은 <b>코인</b>을 <b>Z(ㅋ)</b>로 줍거나 눌러서 모아요. 어딘가에 숨은 <b>비밀 상점</b>에서 아이템으로 바꿀 수 있대요!<br>
@@ -894,9 +894,16 @@ function nearRoad(p, m) {   // 도로(위아래 m% 여유)나 신호등 상자 �
 }
 
 // 이번 걸음(이전 위치 → 지금 위치)이 도로를 지났다면 규칙 검사
+// 키우기: 걸어서 무단횡단하면 두 번까지는 경고(-1,000점씩)만 하고, 세 번째에 패배. 자전거 신호 위반은 한 번에 패배(-3,000점)
+const JAY_MAX = 3;
+const JAY_WARN = [['🚸 조심! 차가 오는지 확인하고 횡단보도로만 다녀요', '무단횡단 -1,000점'], ['🚸 마지막이예요! 교통수칙을 지킵시다.', '무단횡단 -1,000점 · 한 번 더 무단횡단하면 게임이 끝나요']];
 function checkCrossing(px, py) {
   if (!isCoast(S.stage) || !S.running) return;
   const cx = S.char.x, cy = S.char.y, lo = Math.min(py, cy), hi = Math.max(py, cy);
+  if (S.jayGrace) {   // 경고를 받은 뒤 도로를 벗어날 때까지는 다시 세지 않음 (한 번 건너는 동안 여러 번 감점되지 않게)
+    if (roads().some(r => cy >= r.y0 && cy <= r.y1)) return;
+    S.jayGrace = false;
+  }
   for (const r of roads()) {
     if (hi < r.y0 || lo > r.y1) continue;
     const xAt = y => py === cy ? cx : px + (cx - px) * (y - py) / (cy - py);
@@ -915,6 +922,10 @@ function checkCrossing(px, py) {
     const onCw = r.cws.some(c => xs.every(x => Math.abs(x - c) <= CW_HW));
     if (!onCw || (!wasOn && !isGreen())) {
       S.target = null; S.pending = null;
+      if (rpg()) {
+        S.jaywalks++;   // 점수에서 한 번에 -1,000점씩
+        if (S.jaywalks < JAY_MAX) { S.jayGrace = true; showBubble(...JAY_WARN[S.jaywalks - 1]); return; }
+      }
       showBubble('🚸 무단횡단은 NO NO!', '교통안전을 준수해주세요.');
       end('lose', 'jaywalk');
       return;
@@ -1404,6 +1415,7 @@ function startGame(dongIdx) {
     cheated: false,                // V키 두 번으로 건너뛰었는지 (점수 0점)
     bees: null,                    // 나무 둘레를 날고 있는 벌떼
     nightWarned: false,            // 밤(추위 2배) 알림을 했는지
+    jaywalks: 0, jayGrace: false,  // 키우기: 걸어서 한 무단횡단 횟수, 경고 뒤 도로를 벗어날 때까지 다시 세지 않음
     priceSeed: Math.floor(Math.random() * 1e5),   // 키우기: 중산간 상점의 날마다 바뀌는 물류비를 게임마다 다르게
     sigT: rand(0, GREEN + RED),   // 보행자 신호는 무작위 시점부터 시작
   });
@@ -4290,8 +4302,10 @@ function calcScore(type, reason) {
   const clothes = (S.coatItem.found ? 1 : 0) + (S.raincoatItem.found && S.job !== 'beekeeper' ? 1 : 0);
     const quiz = type === 'win' && S.quiz && S.quiz.tries === QUIZ_TRIES ? 100 : 0;
   const hp = type !== 'win' ? 0 : S.hp >= 67 ? 800 : S.hp >= 34 ? 400 : 0;   // 체력 보너스는 승리했을 때만
-  const road = reason === 'jaywalk' || reason === 'signal' ? -1000 : 0;
-  const list = [['수집품', items * 100], ['옷', clothes * 200], ['몬스터', S.kills * 250], ['해녀 대화', S.talkDone ? 300 : 0], ['상점 구매', S.buys * 100], ['퀴즈', quiz], ['체력', hp], ['레벨', rpg() ? LEVEL_BONUS[S.level] : 0], [reason === 'signal' ? '신호 위반' : '무단횡단', road]];
+  // 키우기: 걸어서 한 무단횡단은 한 번에 -1,000점씩 모두 더하고(최대 3번), 자전거 신호 위반은 -3,000점. 다른 모드는 패배한 그 한 번만 -1,000점
+  const jay = rpg() ? -1000 * S.jaywalks : reason === 'jaywalk' ? -1000 : 0;
+  const signal = reason === 'signal' ? (rpg() ? -3000 : -1000) : 0;
+  const list = [['수집품', items * 100], ['옷', clothes * 200], ['몬스터', S.kills * 250], ['해녀 대화', S.talkDone ? 300 : 0], ['상점 구매', S.buys * 100], ['퀴즈', quiz], ['체력', hp], ['레벨', rpg() ? LEVEL_BONUS[S.level] : 0], ['무단횡단', jay], ['신호 위반', signal]];
   return { total: Math.max(0, list.reduce((a, p) => a + p[1], 0)), parts: list.filter(p => p[1]).map(p => `${p[0]} ${p[1].toLocaleString()}`) };
 }
 function renderScores() {
