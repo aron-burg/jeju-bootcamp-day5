@@ -60,10 +60,17 @@
   .center-hud { text-align:center; }
   .timer { font-size:22px; font-weight:800; }
   .progress { font-size:14px; color:var(--muted); white-space:nowrap; }
+  /* 키우기: 계절 막대 (시계가 없어도 보임). 네 칸이 봄·여름·가을·겨울, 흰 표시가 지금 날짜 */
+  .season { display:flex; align-items:center; justify-content:center; gap:6px; margin-top:3px; font-size:13px; font-weight:800; white-space:nowrap; }
+  .season[hidden] { display:none; }
+  .season-bar { position:relative; display:flex; width:150px; height:10px; border-radius:6px; overflow:hidden; box-shadow:inset 0 0 0 1px rgba(0,0,0,.15); }
+  .season-bar i { flex:1; opacity:.45; }
+  .season-bar i.now { opacity:1; }
+  .season-bar b { position:absolute; top:-1px; width:4px; height:12px; margin-left:-2px; background:#fff; border:1px solid #333; border-radius:2px; }
   .right-hud { display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap; }
   .right-hud button { padding:8px 10px; font-size:14px; }
   @media (max-width:640px) {
-    .hud { grid-template-columns:1fr auto; grid-template-areas:"btns btns" "hp timer" "prog prog"; gap:6px; }
+    .hud { grid-template-columns:1fr auto; grid-template-areas:"btns btns" "hp timer" "prog prog" "season season"; gap:6px; }
     .right-hud { grid-area:btns; flex-wrap:nowrap; }
     .right-hud button { flex:1; font-size:13px; padding:7px 6px; }
     #bagBtn:not([hidden]) + #mapBtn span { display:none; }   /* 버튼이 3개일 때는 '지도'로 줄임 */
@@ -78,6 +85,8 @@
     .timer { grid-area:timer; font-size:20px; text-align:right; }
     .timer.day { font-size:15px; }   /* 키우기: 장비 아이콘이 늘어날 자리를 남김 */
     .progress { grid-area:prog; text-align:center; font-size:13px; }
+    .season { grid-area:season; margin-top:0; font-size:12px; }
+    .season-bar { width:120px; }
   }
 
   /* 장면 */
@@ -398,7 +407,7 @@
         <b>게임 방법</b><br>
         • 난이도를 고른 다음 <b>직업</b>을 골라요. 직업마다 특별한 능력이 있어요.<br>
         • 🌶️ <b>매운맛</b>은 재미와 규칙이 거의 같지만 휴지조각 몬스터가 4마리! 누르는 순간 <b>무작위 직업</b>으로 <b>무작위 동네</b>에서 바로 출발해요!<br>
-        • 🌱 <b>키우기(RPG)</b>는 재미와 비슷하지만 <b>시간 제한도 퀴즈도 없어요</b>. 하루 10분(낮 5분 · 저녁 1분 · 밤 3분 · 아침 1분)이 되풀이되고, 지역을 옮겨 다니면 코인과 휴지조각 몬스터가 다시 생겨요. 몬스터를 주우면 절반의 확률로 1코인! 수집물을 못 찾고 지역을 옮겨도 체력이 줄지 않지만, 관광안내지도로 이동하면 ❤️ -40%! (💳 버스 카드가 있으면 1장을 쓰고 체력은 그대로) 한라산 다음에는 감귤나무가 있는 <b>서귀포 중산간</b>이 있어요. 제주시 중산간 상점에서는 장비와 음식을, 서귀포 중산간 상점에서는 장갑(🧤 몬스터에게 받는 피해 -1% 또는 -2%, 하루에 한 번만 구매)과 음식을 살 수 있고, <b>🎒 가방</b>에서 음식을 먹어요. 🚪 관광 끝내기를 누르면 승리로 점수가 나와요.<br>
+        • 🌱 <b>키우기(RPG)</b>는 재미와 비슷하지만 <b>시간 제한도 퀴즈도 없어요</b>. 하루 10분이 되풀이되고(봄·가을은 낮 5분 · 저녁 1분 · 밤 3분 · 아침 1분, 여름은 낮 7분 · 밤 1분, 겨울은 낮 1분 · 밤 7분. 계절은 30일마다 바뀌고 화면 위 막대로 볼 수 있어요. 겨울에는 중산간·한라산에 비 대신 눈이 와요), 지역을 옮겨 다니면 코인과 휴지조각 몬스터가 다시 생겨요. 몬스터를 주우면 절반의 확률로 1코인! 수집물을 못 찾고 지역을 옮겨도 체력이 줄지 않지만, 관광안내지도로 이동하면 ❤️ -40%! (💳 버스 카드가 있으면 1장을 쓰고 체력은 그대로) 한라산 다음에는 감귤나무가 있는 <b>서귀포 중산간</b>이 있어요. 제주시 중산간 상점에서는 장비와 음식을, 서귀포 중산간 상점에서는 장갑(🧤 몬스터에게 받는 피해 -1% 또는 -2%, 하루에 한 번만 구매)과 음식을 살 수 있고, <b>🎒 가방</b>에서 음식을 먹어요. 🚪 관광 끝내기를 누르면 승리로 점수가 나와요.<br>
         • 🌱 키우기의 <b>서귀포 중산간</b>에는 공격이 2배 아픈 파란 휴지조각 몬스터가 있어요. (주우면 절반의 확률로 2코인) 서귀포 중산간에 1마리, 중문 입구에 2마리 있는 <b>초록 휴지조각 몬스터</b>는 파란 휴지조각보다 2배 더 아프고(❤️ -20%), 주우면 25% 확률로 5코인을 얻어요. 중문 입구의 🥫 <b>찌그러진 캔 몬스터</b>는 체력이 200%이고 파란 휴지조각만큼 아프며(❤️ -10%), 주우면 절반의 확률로 3코인을 얻어요. 아래쪽 끝으로 가면 <b>중문 입구</b>, 오른쪽 끝으로 가면 <b>남원읍</b>이에요. 두 곳은 춥지 않지만 비가 오면 체력이 2배로 줄어요. 남원읍의 주황색 열매 나무에서는 체력을 10% 회복하는 🍊 감귤을 딸 수 있고, 딴 나무에는 다음 날 저녁에 다시 열려요. 남원읍의 오른쪽 끝으로 가면 <b>성산 일출봉</b> 바닷가예요. 바다와 해안도로 규칙은 김녕 바닷가와 같고, 여기도 비가 오면 체력이 2배로 줄어요. 중문 입구의 오른쪽 끝이나 성산 일출봉의 아래쪽 끝으로 가면 <b>서귀포 시내</b>예요. 이곳도 비가 오면 체력이 2배로 줄어요. 서귀포 시내의 의자 가까이에 있으면 10초마다 체력이 5% 회복돼요. (우산 제작자는 이 네 곳에서 2배로 회복해요)<br>
         • 🌱 키우기에서는 비가 <b>두 지역</b>에 함께 내리고 함께 그쳐요.<br>
         • 🏪 키우기의 상점은 <b>낮과 저녁에만</b> 열어요. 밤과 아침에는 들어갈 수 없고, 상점 안에 있을 때 밤이 되면 밖으로 나가게 돼요. 밤이 되기 10초 전에 알려 줘요.<br>
@@ -460,6 +469,7 @@
       <div class="center-hud">
         <div class="timer" id="timer">☀️ 5:00</div>
         <div class="progress" id="progress"></div>
+        <div class="season" id="season" hidden></div>
       </div>
       <div class="right-hud">
         <button class="btn-primary" id="bagBtn" hidden>🎒 가방</button>
@@ -725,17 +735,44 @@ function coldDmg() {
 function nightAt() { return S.diff === 'practice' ? 180 : 90; }
 /* 키우기(RPG) 모드: 시간 제한 없이 하루가 되풀이됨. 이 모드에만 있는 규칙은 모두 rpg()로 구분 */
 function rpg() { return S.diff === 'rpg'; }
-// 하루 10분: 낮 5분 → 저녁 1분 → 밤 3분 → 아침 1분. 게임은 낮에 시작
-const DAY_PARTS = [
-  { name: '낮', icon: '☀️', to: 300 }, { name: '저녁', icon: '🌇', to: 360 }, { name: '밤', icon: '🌙', to: 540 }, { name: '아침', icon: '🌅', to: 600 },
+// 하루 10분: 낮 → 저녁 → 밤 → 아침. 게임은 봄 1일째 낮에 시작
+// 계절마다 30일(1년 120일). 하루 길이는 늘 10분이고 낮·밤의 길이만 바뀜. 아침은 언제나 마지막 1분 (그래서 기부 시각 NIGHT_TO는 같음)
+const DAY_CYCLE = 600, NIGHT_TO = 540, SEASON_DAYS = 30;
+const SEASONS = [   // to: 낮·저녁·밤·아침이 끝나는 시각(초)
+  { id: 'spring', name: '봄',   icon: '🌸', color: '#f29bbd', to: [300, 360, 540, 600] },   // 낮 5분 · 저녁 1분 · 밤 3분 · 아침 1분
+  { id: 'summer', name: '여름', icon: '🌻', color: '#5cc06b', to: [420, 480, 540, 600] },   // 낮 7분 · 저녁 1분 · 밤 1분 · 아침 1분
+  { id: 'autumn', name: '가을', icon: '🍁', color: '#e39a3b', to: [300, 360, 540, 600] },   // 봄과 같음
+  { id: 'winter', name: '겨울', icon: '⛄', color: '#8fb8e0', to: [60, 120, 540, 600] },    // 낮 1분 · 저녁 1분 · 밤 7분 · 아침 1분
 ];
-const DAY_CYCLE = 600, NIGHT_FROM = 360, NIGHT_TO = 540;
+const PART_INFO = [{ name: '낮', icon: '☀️' }, { name: '저녁', icon: '🌇' }, { name: '밤', icon: '🌙' }, { name: '아침', icon: '🌅' }];
+function dayIndex() { return Math.floor(S.clock / DAY_CYCLE); }   // 낮이 시작될 때 바뀌는 날 번호 (0부터)
+function seasonOf(day) { return rpg() ? SEASONS[Math.floor(day / SEASON_DAYS) % 4] : SEASONS[0]; }
+function season() { return seasonOf(dayIndex()); }
+function seasonDay() { return dayIndex() % SEASON_DAYS + 1; }   // 이번 계절의 몇 일째인지
+function dayParts(day = dayIndex()) { const to = seasonOf(day).to; return PART_INFO.map((p, i) => ({ ...p, to: to[i] })); }
+function nightFrom(day) { return dayParts(day)[1].to; }   // 밤이 시작되는 시각 = 상점이 닫히는 시각
 function dayTime() { return S.clock % DAY_CYCLE; }   // 하루 중 몇 초째인지
-function dayPart() { return DAY_PARTS.find(d => dayTime() < d.to); }
+function dayPart() { return dayParts().find(d => dayTime() < d.to); }
+// 하늘 그림용: 지금 시각을 봄의 하루로 옮긴 값 (계절마다 구간 길이가 달라도 노을·별이 같은 흐름으로 나옴)
+function skyTime() {
+  const c = dayTime(), to = season().to, std = SEASONS[0].to;
+  const i = to.findIndex(t => c < t), a = i ? to[i - 1] : 0, b = i ? std[i - 1] : 0;
+  return b + (c - a) / (to[i] - a) * (std[i] - b);
+}
 function dayCount() { return Math.floor((S.clock + DAY_CYCLE - NIGHT_TO) / DAY_CYCLE) + 1; }   // 아침이 되면 다음 날
 function isNight() { return rpg() ? dayPart().name === '밤' : S.remaining <= nightAt(); }
-// 밤의 한라산 비바람은 눈보라 (그림·글자만 바뀌고 피해는 비바람과 같음)
-function snowing() { return S.stage === 3 && raining(3) && isNight(); }
+// 밤의 한라산 비바람은 눈보라, 키우기의 겨울에는 밤낮없이 제주시·서귀포 중산간과 한라산의 비가 눈 (그림·글자만 바뀌고 피해는 비바람과 같음)
+const SNOW_STAGES = [2, 3, SEO];
+function snowAt(s) { return raining(s) && (s === 3 && isNight() || rpg() && season().id === 'winter' && SNOW_STAGES.includes(s)); }
+function snowing() { return snowAt(S.stage); }
+// 키우기의 봄·가을: 우리 동네, 제주시·서귀포 중산간의 나무 잎 색이 바뀜 (5단계: 어두운 색 → 밝은 색)
+const SPRING_LEAF = ['#a8466f', '#c9608c', '#e283aa', '#f2a6c4', '#fbd0e1'];
+const AUTUMN_LEAF = [['#8a6410', '#b2851a', '#d6a823', '#ecc53c', '#f7df78'], ['#5a2e12', '#7a4019', '#9a5625', '#b87035', '#d38f4f']];   // 노란 단풍, 갈색 단풍
+function leafSeason() { return rpg() && [0, 2, SEO].includes(S.stage) ? season().id : ''; }
+function leafPal(base, seed = 0) {   // base: 원래 초록 잎 색 5단계. seed: 가을에 노랑·갈색을 고르는 값
+  const s = leafSeason();
+  return s === 'spring' ? SPRING_LEAF : s === 'autumn' ? AUTUMN_LEAF[Math.floor(prand(seed + 15000) * 2)] : base;
+}
 // 키우기: 아침이 시작될 때마다 가진 코인에 따라 자동으로 기부 (많이 가진 쪽부터 확인)
 const DONATE = [{ from: 50, n: 10 }, { from: 30, n: 3 }, { from: 10, n: 1 }];
 function donateCoins() {   // 아침 말풍선에 덧붙일 글을 돌려줌 (기부하지 않으면 빈 글)
@@ -749,7 +786,7 @@ function donateCoins() {   // 아침 말풍선에 덧붙일 글을 돌려줌 (�
 function nightTick() {   // 밤이 시작되는 순간 한 번 알림
   if (rpg() && S.nightWarned && !isNight()) {   // 키우기: 날이 밝으면 다음 밤에 다시 알림
     S.nightWarned = false;
-    showBubble(`☀️ ${dayCount()}일째 아침이 밝았어요`, donateCoins() + '중산간·한라산 추위가 원래대로 돌아왔어요.' + (raining(3) ? '<br>한라산의 눈보라는 다시 비로 바뀌었어요 🌧️' : ''));
+    showBubble(`☀️ ${dayCount()}일째 아침이 밝았어요`, donateCoins() + '중산간·한라산 추위가 원래대로 돌아왔어요.' + (raining(3) && !snowAt(3) ? '<br>한라산의 눈보라는 다시 비로 바뀌었어요 🌧️' : ''));
     return;
   }
   if (S.nightWarned || !isNight()) return;
@@ -1363,6 +1400,7 @@ function startGame(dongIdx) {
     cheated: false,                // V키 두 번으로 건너뛰었는지 (점수 0점)
     bees: null,                    // 나무 둘레를 날고 있는 벌떼
     nightWarned: false,            // 밤(추위 2배) 알림을 했는지
+    priceSeed: Math.floor(Math.random() * 1e5),   // 키우기: 중산간 상점의 날마다 바뀌는 물류비를 게임마다 다르게
     sigT: rand(0, GREEN + RED),   // 보행자 신호는 무작위 시점부터 시작
   });
   S.stages = STAGES.map(() => ({ items: [] }));   // 비밀 스테이지(오두막) 포함
@@ -1445,7 +1483,8 @@ function artPasture() {
   }
   const tree = (x, y, r, i) => {   // 멀리 있는 둥근 나무: 그늘 → 밝은 잎 순서로 겹침
     let s = `<ellipse cx="${n1(x + r * .3)}" cy="${n1(y + r * .1)}" rx="${n1(r * 1.15)}" ry="${n1(r * .2)}" fill="#24401c" opacity=".35"/><path d="M${n1(x)} ${n1(y)} v${n1(-r * .7)}" stroke="#4d3d2a" stroke-width="${n1(r * .2)}"/>`;
-    for (let k = 0; k < 9; k++) s += `<ellipse cx="${n1(x + (prand(i * 9 + k + sd) - .5) * r * 1.5)}" cy="${n1(y - r * (.65 + prand(i * 9 + k + sd + 70) * .75) - k * r * .03)}" rx="${n1(r * (.5 - k * .03))}" ry="${n1(r * (.36 - k * .02))}" fill="${['#2c4d25', '#35592a', '#41692f', '#4f7a36', '#618a3f'][Math.min(4, Math.floor(k / 2))]}"/>`;
+    const pal = leafPal(['#2c4d25', '#35592a', '#41692f', '#4f7a36', '#618a3f'], i + sd);
+    for (let k = 0; k < 9; k++) s += `<ellipse cx="${n1(x + (prand(i * 9 + k + sd) - .5) * r * 1.5)}" cy="${n1(y - r * (.65 + prand(i * 9 + k + sd + 70) * .75) - k * r * .03)}" rx="${n1(r * (.5 - k * .03))}" ry="${n1(r * (.36 - k * .02))}" fill="${pal[Math.min(4, Math.floor(k / 2))]}"/>`;
     return s;
   };
   for (let i = 0; i < 34; i++) {
@@ -1455,7 +1494,8 @@ function artPasture() {
   let orchard = '';
   if (seo) for (let r = 0; r < 3; r++) for (let i = 0; i < 26; i++) {   // 언덕에 줄지어 선 감귤밭
     const t = .2 + i / 26 * .52 + r * .008, x = t * W, y = hz - near(t) * u + (7 + r * 5.5) * u, q = (2.6 + r * .5) * u;
-    orchard += `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(q * 1.15 * sx)}" ry="${n1(q)}" fill="#2f6a2f"/><ellipse cx="${n1(x - q * .2)}" cy="${n1(y - q * .35)}" rx="${n1(q * .6 * sx)}" ry="${n1(q * .4)}" fill="#5d9645"/><circle cx="${n1(x + q * .3)}" cy="${n1(y + q * .1)}" r="${n1(.8 * u)}" fill="#ff9a2a"/><circle cx="${n1(x - q * .4)}" cy="${n1(y + q * .3)}" r="${n1(.7 * u)}" fill="#ff9a2a"/>`;
+    const pal = leafPal(['#2f6a2f', '#3a7533', '#4a853b', '#5d9645', '#79ad5b'], r * 26 + i);
+    orchard += `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(q * 1.15 * sx)}" ry="${n1(q)}" fill="${pal[0]}"/><ellipse cx="${n1(x - q * .2)}" cy="${n1(y - q * .35)}" rx="${n1(q * .6 * sx)}" ry="${n1(q * .4)}" fill="${pal[3]}"/><circle cx="${n1(x + q * .3)}" cy="${n1(y + q * .1)}" r="${n1(.8 * u)}" fill="#ff9a2a"/><circle cx="${n1(x - q * .4)}" cy="${n1(y + q * .3)}" r="${n1(.7 * u)}" fill="#ff9a2a"/>`;
   }
   // 멀리서 풀을 뜯는 소
   let cows = '';
@@ -1698,9 +1738,11 @@ function artTown() {
     glow += `<g transform="translate(${n1(x)} ${n1(y)}) rotate(${deg})"><path d="M${n1(-w * .35)} ${n1(-l / 2)} L${n1(-w * .9)} ${n1(-l / 2 - w * 2.4)} H${n1(w * .9)} L${n1(w * .35)} ${n1(-l / 2)} Z" fill="#fff2b8" opacity=".3"/>
       <circle cx="${n1(-w * .32)}" cy="${n1(l / 2)}" r="1.2" fill="#ff4a33"/><circle cx="${n1(w * .32)}" cy="${n1(l / 2)}" r="1.2" fill="#ff4a33"/></g>`;
   };
+  // 가로수 잎 색: 평소 초록, 키우기의 봄은 분홍, 가을은 노랑·갈색이 섞임 (tleaf0 · tleaf1 두 가지)
+  const townPals = leafSeason() === 'autumn' ? AUTUMN_LEAF : [leafPal(['#3b6a2f', '#3d6a30', '#5f8f40', '#93bb5c', '#c3dc86'])];
   const tree = (x, y, i) => {   // 위에서 본 가로수. 하나 걸러 가로등
-    const r = (big ? 6.5 : 4.2) * (.85 + prand(i + 8000) * .35);
-    trees += `<ellipse cx="${n1(x + 2)}" cy="${n1(y + 2.5)}" rx="${n1(r)}" ry="${n1(r * .9)}" fill="#000" opacity=".22"/><circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r)}" fill="url(#tleaf)"/><circle cx="${n1(x + r * .35)}" cy="${n1(y + r * .3)}" r="${n1(r * .45)}" fill="#3b6a2f" opacity=".45"/><circle cx="${n1(x - r * .35)}" cy="${n1(y - r * .35)}" r="${n1(r * .4)}" fill="#c3dc86" opacity=".5"/>`;
+    const r = (big ? 6.5 : 4.2) * (.85 + prand(i + 8000) * .35), v = Math.floor(prand(i + 15000) * townPals.length), pal = townPals[v];
+    trees += `<ellipse cx="${n1(x + 2)}" cy="${n1(y + 2.5)}" rx="${n1(r)}" ry="${n1(r * .9)}" fill="#000" opacity=".22"/><circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r)}" fill="url(#tleaf${v})"/><circle cx="${n1(x + r * .35)}" cy="${n1(y + r * .3)}" r="${n1(r * .45)}" fill="${pal[0]}" opacity=".45"/><circle cx="${n1(x - r * .35)}" cy="${n1(y - r * .35)}" r="${n1(r * .4)}" fill="${pal[4]}" opacity=".5"/>`;
     if (i % 2) glow += `<circle cx="${n1(x)}" cy="${n1(y)}" r="${big ? 30 : 18}" fill="url(#lamp)"/>`;
   };
   DONGS.forEach((_, i) => {
@@ -1763,7 +1805,7 @@ function artTown() {
     <pattern id="asph" width="26" height="26" patternUnits="userSpaceOnUse"><rect width="26" height="26" fill="#54575c"/>${Array.from({ length: 46 }, (_, i) => `<rect x="${n1(prand(i + 8500) * 25)}" y="${n1(prand(i + 8600) * 25)}" width="1" height="1" fill="${i % 2 ? '#6c6f74' : '#43464b'}"/>`).join('')}</pattern>
     <pattern id="paver" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 0 H8 M0 4 H8 M2 0 V4 M6 4 V8" stroke="#7d7a70" stroke-width=".5" opacity=".3"/></pattern>
     <pattern id="lawn" width="30" height="30" patternUnits="userSpaceOnUse"><rect width="30" height="30" fill="#a3bd83"/>${Array.from({ length: 50 }, (_, i) => `<path d="M${n1(prand(i + 8700) * 29)} ${n1(prand(i + 8800) * 28 + 1)} l.6 -1.8" stroke="${['#86a566', '#b9cf98', '#94b174'][i % 3]}" stroke-width=".9"/>`).join('')}</pattern>
-    <radialGradient id="tleaf" cx=".38" cy=".34"><stop offset="0" stop-color="#93bb5c"/><stop offset=".6" stop-color="#5f8f40"/><stop offset="1" stop-color="#3d6a30"/></radialGradient></defs>
+    ${townPals.map((p, v) => `<radialGradient id="tleaf${v}" cx=".38" cy=".34"><stop offset="0" stop-color="${p[3]}"/><stop offset=".6" stop-color="${p[2]}"/><stop offset="1" stop-color="${p[1]}"/></radialGradient>`).join('')}</defs>
     ${blocks}${walk}${road}${marks}${cars}${trees}</svg>`;
 }
 function artCityLights() {   // 밤 어둠(z 6) 위에 겹치는 창문·가로등·전조등 불빛. 켜지는 정도는 updateSky가 정함
@@ -1905,7 +1947,7 @@ function tangerineHTML([x, y], k) { return `<div class="tangerine" style="left:$
 // 잎 뭉치를 어두운 것부터 밝은 것까지 겹쳐 그린 사실적인 나무. fruit: 열매 색 [열매, 테두리, 반짝임] (없으면 열매 없는 나무)
 function leafyTree(k, fruit, fr = 4.2) {   // fr: 열매 반지름
   const n = v => v.toFixed(1), at = i => { const a = prand(k * 97 + i + 14000) * Math.PI * 2, r = Math.sqrt(prand(k * 97 + i + 14200)); return [50 + Math.cos(a) * r * 35, 44 + Math.sin(a) * r * 29]; };
-  const C = fruit ? ['#1f4d22', '#2a622a', '#357a33', '#4c9440', '#74b254'] : ['#27451f', '#345a27', '#447032', '#5b8a3c', '#84ab4e'];
+  const C = leafPal(fruit ? ['#1f4d22', '#2a622a', '#357a33', '#4c9440', '#74b254'] : ['#27451f', '#345a27', '#447032', '#5b8a3c', '#84ab4e'], k);   // 키우기의 봄·가을에는 잎 색이 바뀜
   let leaves = '', balls = '';
   for (let i = 0; i < 62; i++) {
     const t = Math.floor(i / 62 * 5), [a, b] = at(i), x = a - t * 1.3, y = b - t * 2.4, r = 11 - t * 1.75;
@@ -1947,13 +1989,13 @@ function clickFruitTree(i) {
 function pickTangerine(i) {
   const n = foodCount(TANGERINE);
   if (!fruitRipe(i)) {
-    const day = (S.orchard[i] - DAY_PARTS[0].to) / DAY_CYCLE + 1;   // 다시 열리는 날
+    const day = Math.floor(S.orchard[i] / DAY_CYCLE) + 1;   // 다시 열리는 날
     showBubble('🌳 이 나무의 감귤은 이미 땄어요', `${day === dayCount() ? '오늘' : '내일'} 저녁이 되면 다시 열려요.`);
     return;
   }
   if (n >= TANGERINE.max) { showBubble('🎒 감귤을 더 넣을 수 없어요', `감귤은 ${TANGERINE.max}개까지만 가질 수 있어요.`); return; }
   S.food.tangerine = n + 1;
-  S.orchard[i] = dayCount() * DAY_CYCLE + DAY_PARTS[0].to;   // 다음 날 저녁이 시작될 때
+  S.orchard[i] = dayCount() * DAY_CYCLE + dayParts(dayCount())[0].to;   // 다음 날 저녁이 시작될 때 (그날 계절의 낮 길이에 따름)
   showFruit();
   showBubble('🍊 감귤 하나를 땄다!', `가방에 ${n + 1}개 있어요. 먹으면 체력이 ${TANGERINE.heal}% 회복돼요.`);
 }
@@ -3098,7 +3140,7 @@ function paintSun(p, moon) {
 function updateSky() {
   let p, col, moon = false, dark, starry = 0;
   if (rpg()) {
-    const c = dayTime(), night = c >= NIGHT_FROM && c < NIGHT_TO;
+    const NIGHT_FROM = SEASONS[0].to[1], c = skyTime(), night = c >= NIGHT_FROM && c < NIGHT_TO;   // 봄의 하루로 옮겨서 계산
     col = mixColor(RPG_SKY, c);
     // 해는 아침·낮·저녁에, 달은 밤에 하늘을 한 번 가로지름
     p = night ? (c - NIGHT_FROM) / (NIGHT_TO - NIGHT_FROM) : (c + DAY_CYCLE - NIGHT_TO) % DAY_CYCLE / (DAY_CYCLE - NIGHT_TO + NIGHT_FROM);
@@ -3492,22 +3534,28 @@ const SHOP_ITEMS = [
   { id: 'cotton', rpgOnly: true, glove: true, guard: 2, icon: '🧤', name: '면장갑', price: 48, back: 5, at: [46, 19], not: 'vinyl', desc: '몬스터에게 받는 피해가 2% 줄어요. 비닐장갑과 함께 못 가져요', msg: '이제 몬스터에게 받는 피해가 2% 줄어요!' },
   // 키우기 모드의 버스 카드: 지도로 이동할 때 1장씩 씀. 점수 없음. max: 가질 수 있는 개수 (S.food에 함께 셈)
   { id: 'bus', rpgOnly: true, max: 10, unit: '장', icon: '💳', name: '버스 카드', price: 6, at: [10, 22], desc: '지도로 이동할 때 1장을 쓰고 체력이 줄지 않아요' },
-  // 키우기 모드의 음식: 품목마다 30개까지 가지고 가방에서 먹음. 점수에는 들어가지 않음
+  // 키우기 모드의 음식: 품목마다 30개까지 가지고 가방에서 먹음. 되팔 수 없고 점수에는 들어가지 않음
   // (키우기 모드에서 되팔 때의 값은 back이 아니라 backOf(): 산 값의 절반, 소수점 버림)
-  { id: 'choco', food: true, max: FOOD_MAX, unit: '개', icon: '<span class="choco-g">🍫</span>', plain: '🍫', name: '녹차맛 초콜릿', short: '초콜릿', price: 4, back: 1, at: [67, 20], heal: 30, desc: '먹으면 체력 30% 회복' },
-  { id: 'momguk', food: true, max: FOOD_MAX, unit: '개', icon: MOMGUK_ICON, plain: '🍲', name: '몸국', price: 6, back: 1, at: [87, 20], heal: 30, warm: 180, desc: '먹으면 체력 30% 회복, 3분 동안 추위 피해 없음' },
+  { id: 'choco', food: true, max: FOOD_MAX, unit: '개', icon: '<span class="choco-g">🍫</span>', plain: '🍫', name: '녹차맛 초콜릿', short: '초콜릿', price: 4, at: [67, 20], heal: 30, desc: '먹으면 체력 30% 회복' },
+  { id: 'momguk', food: true, max: FOOD_MAX, unit: '개', icon: MOMGUK_ICON, plain: '🍲', name: '몸국', price: 6, at: [87, 20], heal: 30, warm: 180, desc: '먹으면 체력 30% 회복, 3분 동안 추위 피해 없음' },
 ];
 function shopGoods() {
   if (S.shopFrom === LUX) return SHOP_ITEMS.filter(g => g.lux);   // 고급 상점은 집게와 비닐장갑만
   return SHOP_ITEMS.filter(g => !g.luxOnly && (!(g.food || g.rpgOnly) || rpg()) && (g.food || !!g.glove === (S.shopFrom === SEO)));   // 서귀포 중산간 상점은 음식과 장갑만
 }
-// 되팔 때 받는 코인: 키우기는 모든 상품이 산 값의 절반(소수점 버림), 다른 모드는 상품마다 정한 값
+// 기준 가격 (= 연동 비밀 상점 가격). 되팔 때 받는 코인: 키우기는 기준 가격의 절반(소수점 버림), 다른 모드는 상품마다 정한 값
 function priceOf(g) { return g.price * (rpg() && g.rpgMul || 1); }   // 키우기: rpgMul이 있는 상품은 그만큼 비쌈
 function backOf(g) { return rpg() ? Math.floor(priceOf(g) / 2) : g.back || 0; }
-function canSell(g) { return rpg() || !!g.back; }   // 키우기에서는 모든 상품을 되팔 수 있음
+function canSell(g) { return !g.food && (rpg() || !!g.back); }   // 음식은 팔 수 없음. 키우기에서는 그 밖의 모든 상품을 되팔 수 있음
+// 키우기: 제주시·서귀포 중산간 상점은 물류비 때문에 매일 낮이 시작될 때 상품마다 2코인 또는 3코인 비싸짐 (되파는 값은 기준 가격으로 계산)
+function markup(g) {
+  if (!rpg() || !isMid(S.shopFrom)) return 0;
+  return prand(dayIndex() * 131 + S.shopFrom * 17 + SHOP_ITEMS.indexOf(g) * 7 + S.priceSeed) < .5 ? 2 : 3;
+}
+function buyPrice(g) { return priceOf(g) + markup(g); }   // 지금 이 상점에서 살 때의 값
 function monReach() { return MON_REACH * (S.bought.tamna ? 5 : S.bought.tongs ? 3 : 1); }   // 공격 거리: 집게 3배, 탐나는 집게 5배
 function monPower() { return S.bought.tamna ? 1.5 : 1; }                                    // 공격력: 탐나는 집게 1.5배
-function shopDay() { return Math.floor(S.clock / DAY_CYCLE); }                          // 낮이 시작될 때 바뀌는 날짜
+function shopDay() { return dayIndex(); }                                                                         // 낮이 시작될 때 바뀌는 날짜
 function gloveWait(g) { return !!g.glove && S.gloveDay === shopDay(); }                // 오늘 이미 장갑을 샀는지
 function monGuard() { return SHOP_ITEMS.reduce((n, g) => n + (g.guard && S.bought[g.id] ? g.guard : 0), 0); }
 const SHOES_MUL = 1.5, BOOTS_MUL = 2, BIKE_MUL = 2;   // 신발과 등산화는 함께 가질 수 없음
@@ -3524,8 +3572,25 @@ function besideBuilding(b) {
 const SHOP_WARN = 10;   // 문 닫기(밤) 몇 초 전부터 알릴지
 const SHOP_CLOSED_MSG = ['🔒 상점 문이 닫혀 있어요', '상점은 낮과 저녁에만 열어요.<br>낮이 되면 다시 와 주세요.'];
 function shopClosed() { return rpg() && ['밤', '아침'].includes(dayPart().name); }
+// 키우기: 계절이 바뀌는 낮에 한 번 알리고, 나무 색이 바뀌는 곳에 있으면 화면을 다시 그림
+const SEASON_MSG = {
+  spring: '우리 동네와 중산간의 나무에 분홍 꽃이 피었어요. 낮 5분 · 저녁 1분 · 밤 3분 · 아침 1분이에요.',
+  summer: '해가 길어져서 낮이 7분이에요. 저녁·밤·아침은 1분씩이에요.',
+  autumn: '우리 동네와 중산간의 나무가 노랗고 갈색으로 물들었어요. 낮 5분 · 저녁 1분 · 밤 3분 · 아침 1분이에요.',
+  winter: '해가 짧아져서 낮은 1분, 밤은 7분이에요. 제주시·서귀포 중산간과 한라산에는 비 대신 눈이 내려요.',
+};
+function seasonTick() {
+  const se = season();
+  if (S.seasonId === se.id) return;
+  const first = S.seasonId == null;   // 게임을 시작할 때는 알리지 않음
+  S.seasonId = se.id;
+  if (first) return;
+  if ([0, 2, SEO].includes(S.stage)) renderStage();
+  showBubble(`${se.icon} ${se.name}이 왔어요!`, SEASON_MSG[se.id] + '<br><small>상점은 낮과 저녁에만 열어요.</small>');
+}
 function shopTick() {
-  const closed = shopClosed(), left = NIGHT_FROM - dayTime(), soon = !closed && left <= SHOP_WARN;
+  seasonTick();
+  const closed = shopClosed(), left = nightFrom() - dayTime(), soon = !closed && left <= SHOP_WARN;
   if (closed !== S.shopShut) {   // 지도를 펴 둔 채 문을 열거나 닫으면 지도도 다시 그림
     S.shopShut = closed;
     if ($('#mapModal').classList.contains('show')) renderMap();
@@ -3552,14 +3617,14 @@ function openShop() {
   sellAsk = null; renderShop(); openModal('shopModal');
 }
 let sellAsk = null;   // '팔기'를 한 번 눌러 확인을 기다리는 상품 (실수로 두 번 눌러 사자마자 파는 일 방지)
-function canBuy(g) { return !S.bought[g.id] && (rpg() || !S.sold[g.id]) && !S.bought[g.not] && !gloveWait(g) && S.coins >= priceOf(g) && !(g.max && foodCount(g) >= g.max); }
+function canBuy(g) { return !S.bought[g.id] && (rpg() || !S.sold[g.id]) && !S.bought[g.not] && !gloveWait(g) && S.coins >= buyPrice(g) && !(g.max && foodCount(g) >= g.max); }
 function foodCount(g) { return S.food[g.id] || 0; }
 function renderShop() {
-  $('#shopCoins').innerHTML = `가진 코인 ${COIN_SVG} <b>${S.coins}개</b> <br><small>${S.shopFrom === SEO ? `장갑은 하루에 한 번만 살 수 있어요 · 음식은 품목마다 ${FOOD_MAX}개까지` : S.shopFrom === LUX ? '장갑은 하루에 한 번만 살 수 있어요' : rpg() ? `음식은 품목마다 ${FOOD_MAX}개까지` : '되판 상품은 다시 살 수 없어요 (자전거는 가능)'}${rpg() ? '<br>모든 상품은 산 값의 절반(소수점 버림)에 되팔 수 있고, 되판 상품도 다시 살 수 있어요' : ''}</small>`;
+  $('#shopCoins').innerHTML = `가진 코인 ${COIN_SVG} <b>${S.coins}개</b> <br><small>${S.shopFrom === SEO ? `장갑은 하루에 한 번만 살 수 있어요 · 음식은 품목마다 ${FOOD_MAX}개까지` : S.shopFrom === LUX ? '장갑은 하루에 한 번만 살 수 있어요' : rpg() ? `음식은 품목마다 ${FOOD_MAX}개까지` : '되판 상품은 다시 살 수 없어요 (자전거는 가능)'}${rpg() ? '<br>음식을 뺀 모든 상품은 연동 비밀 상점 가격의 절반(소수점 버림)에 되팔 수 있고, 되판 상품도 다시 살 수 있어요' + (isMid(S.shopFrom) ? '<br>🚚 중산간은 물류비 때문에 매일 낮마다 상품 값이 2~3코인 올라요' : '') : ''}</small>`;
   const list = $('#shopList'); list.innerHTML = '';
   shopGoods().forEach(g => {
     const row = document.createElement('div'); row.className = 'shop-row';
-    row.innerHTML = `<span class="pic">${g.icon}</span><div class="info"><b>${g.name} · ${priceOf(g)}코인</b>${g.desc}${g.max ? ` (가방에 ${foodCount(g)}/${g.max}${g.unit})` : ''}</div>`;
+    row.innerHTML = `<span class="pic">${g.icon}</span><div class="info"><b>${g.name} · ${buyPrice(g)}코인${markup(g) ? ` <small style="display:inline;color:#c0392b">(물류비 +${markup(g)})</small>` : ""}</b>${g.desc}${g.max ? ` (가방에 ${foodCount(g)}/${g.max}${g.unit})` : ''}</div>`;
     const b = document.createElement('button');
     if (S.bought[g.id] && !canSell(g)) { b.className = 'btn-primary'; b.textContent = '구매 완료'; b.disabled = true; }
     else if (S.bought[g.id]) {
@@ -3568,7 +3633,7 @@ function renderShop() {
       b.onclick = () => { if (sellAsk === g.id) sell(g); else { sellAsk = g.id; renderShop(); } };
     } else {
       b.className = 'btn-primary';
-      b.textContent = S.sold[g.id] && !rpg() ? '판매 완료' : S.bought[g.not] ? '구매 불가' : gloveWait(g) ? '내일 낮부터' : g.max && foodCount(g) >= g.max ? '가득 참' : S.coins < priceOf(g) ? `${priceOf(g) - S.coins}코인 부족` : '구매';
+      b.textContent = S.sold[g.id] && !rpg() ? '판매 완료' : S.bought[g.not] ? '구매 불가' : gloveWait(g) ? '내일 낮부터' : g.max && foodCount(g) >= g.max ? '가득 참' : S.coins < buyPrice(g) ? `${buyPrice(g) - S.coins}코인 부족` : '구매';
       b.disabled = !canBuy(g);
       b.onclick = () => buy(g);
     }
@@ -3583,7 +3648,7 @@ function renderShop() {
 }
 function buy(g) {
   if (!S.running || S.stage !== SHOP || !canBuy(g)) return;
-  S.coins -= priceOf(g); sellAsk = null;
+  S.coins -= buyPrice(g); sellAsk = null;
   if (g.max) {
     S.food[g.id] = foodCount(g) + 1;
     renderShop(); updateHud();
@@ -3654,7 +3719,7 @@ function drawClock() {
   const at = (c, r) => [120 + Math.sin(ang(c)) * r, 120 - Math.cos(ang(c)) * r].map(v => v.toFixed(1));
   const fill = ['#bfe8ff', '#ffb27a', '#2b3068', '#ffd9b8'], ink = ['#23557a', '#7a3412', '#fff', '#7a4a20'];
   let from = 0, pies = '', names = '';
-  DAY_PARTS.forEach((d, i) => {
+  dayParts().forEach((d, i) => {
     const mid = (from + d.to) / 2, wide = d.to - from > 60, [x, y] = at(mid, wide ? 66 : 80);
     pies += `<path d="M120 120 L${at(from, 106)} A106 106 0 0 1 ${at(d.to, 106)} Z" fill="${fill[i]}" stroke="#fff" stroke-width="2"/>`;
     names += `<text x="${x}" y="${y}" font-size="${wide ? 26 : 17}">${d.icon}</text><text x="${x}" y="${+y + (wide ? 22 : 16)}" font-size="${wide ? 15 : 12}" font-weight="800" fill="${ink[i]}">${d.name}</text>`;
@@ -4057,6 +4122,11 @@ function updateHud() {
   const p = 1 - S.remaining / S.total;   // 키우기 모드의 시간은 시계를 사야 보임
   if (rpg()) setHTML($('#timer'), !S.bought.watch ? '' : `${dayPart().icon} ${dayCount()}일째 ${dayPart().name}`);
   else setHTML($('#timer'), `${p < 0.6 ? '☀️' : p < 0.85 ? '🌇' : '🌙'} ${fmt(S.remaining)}`);
+  $('#season').hidden = !rpg();
+  if (rpg()) {   // 계절 막대: 1년(120일) 중 지금 위치. 시계가 없어도 보임
+    const se = season(), year = (dayIndex() % (SEASON_DAYS * 4) + dayTime() / DAY_CYCLE) / (SEASON_DAYS * 4) * 100;
+    setHTML($('#season'), `<span>${se.icon} ${se.name} ${seasonDay()}/${SEASON_DAYS}일</span><span class="season-bar" title="봄 · 여름 · 가을 · 겨울 (계절마다 ${SEASON_DAYS}일)">${SEASONS.map(x => `<i class="${x === se ? 'now' : ''}" style="background:${x.color}"></i>`).join('')}<b style="left:${year.toFixed(1)}%"></b></span>`);
+  }
   setHTML($('#progress'), STAGES.slice(0, MAIN).map((st, i) => {
     const n = count(i);
     return `<span style="${n >= GOALS[i] ? 'color:#2a9d8f;font-weight:700' : ''}">${st.icon} ${Math.min(n, GOALS[i])}/${GOALS[i]}</span>`;
