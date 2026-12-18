@@ -3768,9 +3768,9 @@ const SHOP_ITEMS = [
   { id: 'cotton', rpgOnly: true, glove: true, guard: 2, icon: '🧤', name: '면장갑', price: 48, back: 5, at: [46, 19], not: 'vinyl', desc: '몬스터에게 받는 피해가 2% 줄어요. 비닐장갑과 함께 못 가져요', msg: '이제 몬스터에게 받는 피해가 2% 줄어요!' },
   // 키우기 모드의 버스 카드: 지도로 이동할 때 1장씩 씀. 점수 없음. max: 가질 수 있는 개수 (S.food에 함께 셈)
   { id: 'bus', rpgOnly: true, max: 10, unit: '장', icon: '💳', name: '버스 카드', price: 6, at: [10, 22], desc: '지도로 이동할 때 1장을 쓰고 체력이 줄지 않아요' },
-  // 키우기 모드의 모래시계: 고급 상점에만 있음. 체력이 0%가 되거나 급류에 휩쓸리면 1개를 써서 출발한 동네에서 체력 50%로 부활
+  // 키우기 모드의 모래시계: 고급 상점에만 있음. 체력이 0%가 되거나 급류·파도에 휩쓸리면 1개를 써서 출발한 동네에서 체력 50%로 부활
   // 한 계절에 1개만 살 수 있고(여름에는 못 삼), 2개까지 가질 수 있음. 점수 없음. perSeason: 계절마다 한 번
-  { id: 'glass', rpgOnly: true, lux: true, luxOnly: true, max: 2, unit: '개', perSeason: true, icon: '⏳', name: '모래시계', price: 50, at: [72.5, 28.5], desc: '체력이 0%가 되거나 급류에 휩쓸려도 출발한 동네에서 체력 50%로 부활해요 (신호 위반·무단횡단은 안 돼요). 한 계절에 1개, 여름엔 못 사요' },
+  { id: 'glass', rpgOnly: true, lux: true, luxOnly: true, max: 2, unit: '개', perSeason: true, icon: '⏳', name: '모래시계', price: 50, at: [72.5, 28.5], desc: '체력이 0%가 되거나 급류·파도에 휩쓸려도 출발한 동네에서 체력 50%로 부활해요 (신호 위반·무단횡단은 안 돼요). 한 계절에 1개, 여름엔 못 사요' },
   // 키우기 모드의 음식: 품목마다 30개까지 가지고 가방에서 먹음. 되팔 수 없고 점수에는 들어가지 않음
   // (키우기 모드에서 되팔 때의 값은 back이 아니라 backOf(): 산 값의 절반, 소수점 버림)
   { id: 'choco', food: true, max: FOOD_MAX, unit: '개', icon: '<span class="choco-g">🍫</span>', plain: '🍫', name: '녹차맛 초콜릿', short: '초콜릿', price: 4, at: [67, 20], heal: 30, desc: '먹으면 체력 30% 회복' },
@@ -3908,7 +3908,7 @@ function buy(g) {
     S.food[g.id] = foodCount(g) + 1;
     if (g.perSeason) S.glassSeason = seasonNo();
     renderShop(); updateHud();
-    showBubble(`${g.icon} ${g.name}${endsWithBatchim(g.name) ? "을" : "를"} 샀다!`, `가방에 ${foodCount(g)}${g.unit} 있어요. ` + (g.food ? '🎒 가방에서 먹을 수 있어요.' : g.perSeason ? '체력이 0%가 되거나 급류에 휩쓸리면 저절로 써요.' : '지도로 이동할 때 저절로 써요.'));
+    showBubble(`${g.icon} ${g.name}${endsWithBatchim(g.name) ? "을" : "를"} 샀다!`, `가방에 ${foodCount(g)}${g.unit} 있어요. ` + (g.food ? '🎒 가방에서 먹을 수 있어요.' : g.perSeason ? '체력이 0%가 되거나 급류·파도에 휩쓸리면 저절로 써요.' : '지도로 이동할 때 저절로 써요.'));
     return;
   }
   S.bought[g.id] = true;
@@ -3949,7 +3949,7 @@ function renderBag() {
   if (S.coat) gear.unshift({ icon: '🧥', name: '등산복', desc: '중산간·한라산 추위를 막아 줘요' });
   const bus = SHOP_ITEMS.find(g => g.id === 'bus');
   if (busCards()) gear.push({ ...bus, desc: '지도로 이동할 때 1장을 쓰고 체력이 줄지 않아요' });
-  if (S.food.glass) gear.push({ ...SHOP_ITEMS.find(g => g.id === 'glass'), desc: '체력이 0%가 되거나 급류에 휩쓸리면 저절로 1개를 써서 부활해요' });
+  if (S.food.glass) gear.push({ ...SHOP_ITEMS.find(g => g.id === 'glass'), desc: '체력이 0%가 되거나 급류·파도에 휩쓸리면 저절로 1개를 써서 부활해요' });
   const row = (g, extra) => `<span class="pic">${g.icon}</span><div class="info"><b>${g.name}</b>${g.desc}</div>${extra}`;
   const list = $('#bagList');
   list.innerHTML = '<div class="bag-title">🛡️ 장비</div>' + (gear.length ? gear.map(g => `<div class="shop-row">${row(g, g.max ? `<span class="num">${foodCount(g)}${g.unit}</span>` : '')}</div>`).join('') : '<div class="bag-empty">아직 장비가 없어요</div>') +
@@ -4596,8 +4596,8 @@ function renderScores() {
 renderScores();
 
 /* ---------------- 엔딩 ---------------- */
-// 키우기의 모래시계: 체력이 0%가 되었거나(무승부) 급류에 휩쓸렸을 때 1개를 써서 부활. 신호 위반·무단횡단 등 다른 패배는 그대로
-function canRevive(type, reason) { return rpg() && (S.food.glass || 0) > 0 && (type === 'draw' || reason === 'flood'); }
+// 키우기의 모래시계: 체력이 0%가 되었거나(무승부) 급류·파도에 휩쓸렸을 때 1개를 써서 부활. 신호 위반·무단횡단 등 다른 패배는 그대로
+function canRevive(type, reason) { return rpg() && (S.food.glass || 0) > 0 && (type === 'draw' || reason === 'flood' || reason === 'wave'); }
 function revive() {
   S.food.glass--; S.revives = (S.revives || 0) + 1;
   ['mapModal', 'shopModal', 'bagModal', 'clockModal', 'eatModal', 'quitModal'].forEach(closeModal);
