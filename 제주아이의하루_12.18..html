@@ -652,6 +652,8 @@ const STAGES = [
   { name:'물류창고', icon:'📦', label:'3-3', secret:true, ground:'transparent', art:'warehouse', decor:[], items:[] },
   // 비밀 공간 제주물류터널 (키우기에만): 제주시 물류창고(오른쪽 굴)와 서귀포 물류창고(왼쪽 굴)를 잇는 상상의 지하 터널. 규칙은 물류창고와 같고 초록 휴지조각·찌그러진 캔이 2마리씩
   { name:'제주물류터널', icon:'🚚', label:'3-4', secret:true, ground:'transparent', art:'tunnel', decor:[], items:[] },
+  // 4-2 붉은오름 (키우기에만): 키우기에서는 한라산이 4-1 성판악과 4-2 붉은오름 두 지역으로 나뉨. 그림·규칙(절벽 3층, 추위, 눈보라, 수집물)은 한라산과 같음
+  { name:'붉은오름', icon:'⛰️', label:'4-2', ground:'transparent', art:'halla', decor:[], items:[] },
 ];
 const SEA2 = 5;                        // 비밀 스테이지 2-1 번호
 const BOAT = { x: 20, y: 38 };         // 김녕 바닷가 배(⛵) 위치
@@ -672,10 +674,14 @@ const HAENYEO_TALK = [
 const MAIN = 4;   // 진행도·도감·지도에 쓰는 정규 스테이지 수 (비밀 스테이지 제외)
 const CABIN = 4;  // 비밀 스테이지 번호
 const SEO = 8;    // 5스테이지 서귀포 중산간 (키우기 모드에만)
+const ORUM = 15;  // 키우기: 한라산(3)을 4-1 성판악으로 부르고, 그 다음에 4-2 붉은오름이 이어짐
+STAGES[ORUM].items = STAGES[3].items;   // 붉은오름 수집물도 한라산과 같음
+function isHalla(s) { return s === 3 || s === ORUM; }   // 한라산 규칙(절벽·추위·눈보라·그림)이 같은 곳
+function stageLabel(s) { return rpg() && s === 3 ? '4-1' : STAGES[s].label || s + 1; }
 const JUNGMUN = 9, NAMWON = 10, SEONGSAN = 11, SEOGWIPO = 12;   // 6스테이지 중문 입구, 7스테이지 남원읍, 8스테이지 성산 일출봉, 9스테이지 서귀포 시내 (키우기 모드에만)
 function isCoast(s) { return s === 1 || s === SEONGSAN; }   // 바다·해안도로 규칙이 있는 곳
 function isMid(s) { return s === 2 || s === SEO; }                          // 제주시·서귀포 중산간: 돌담, 추위, 오두막, 상점이 같음
-function mainStages() { return rpg() ? [0, 1, 2, 3, SEO, JUNGMUN, NAMWON, SEONGSAN, SEOGWIPO] : [0, 1, 2, 3]; }  // 비밀이 아닌 지역 모두 (비가 올 수 있는 곳)
+function mainStages() { return rpg() ? [0, 1, 2, 3, ORUM, SEO, JUNGMUN, NAMWON, SEONGSAN, SEOGWIPO] : [0, 1, 2, 3]; }  // 비밀이 아닌 지역 모두 (비가 올 수 있는 곳)
 const DOWN = { [SEO]: JUNGMUN, [SEONGSAN]: SEOGWIPO };   // 아래쪽 끝으로 가는 지역
 // 이전(-1)·다음(1) 지역. 아래쪽으로 가는 길은 DOWN에 따로 있음
 function nextStage(s, dir) {
@@ -683,11 +689,11 @@ function nextStage(s, dir) {
   if (s === SEOGWIPO) return dir < 0 ? JUNGMUN : SEONGSAN;
   if (s === NAMWON) return dir < 0 ? SEO : SEONGSAN;
   if (s === SEONGSAN) return dir < 0 ? NAMWON : undefined;
-  if (s === SEO) return dir < 0 ? 3 : NAMWON;
-  const order = rpg() ? [0, 1, 2, 3, SEO] : [0, 1, 2, 3];
+  if (s === SEO) return dir < 0 ? ORUM : NAMWON;
+  const order = rpg() ? [0, 1, 2, 3, ORUM, SEO] : [0, 1, 2, 3];
   return order[order.indexOf(s) + dir];
 }
-function stageName(s) { return rpg() && s === 2 ? '제주시 중산간' : STAGES[s].name; }
+function stageName(s) { return rpg() && s === 2 ? '제주시 중산간' : rpg() && s === 3 ? '성판악' : STAGES[s].name; }   // 키우기: 한라산 → 4-1 성판악
 // 상점과 오두막 안은 한 곳을 같이 쓰고, 들어온 지역(S.shopFrom · S.cabinFrom)에 따라 이름과 내용이 달라짐
 // 키우기: 아라동 건물은 모두 비밀 공간인 고급 상점으로 통함. 지도에는 나오지 않음. S.shopFrom이 LUX이면 고급 상점
 const LUX = 'lux', LUX_DONG = 2;       // 고급 상점 표시값, 고급 상점이 있는 동 (아라동)
@@ -778,8 +784,8 @@ function skyTime() {
 function dayCount() { return Math.floor((S.clock + DAY_CYCLE - NIGHT_TO) / DAY_CYCLE) + 1; }   // 아침이 되면 다음 날
 function isNight() { return rpg() ? dayPart().name === '밤' : S.remaining <= nightAt(); }
 // 밤의 한라산 비바람은 눈보라, 키우기의 겨울에는 밤낮없이 제주시·서귀포 중산간과 한라산의 비가 눈 (그림·글자만 바뀌고 피해는 비바람과 같음)
-const SNOW_STAGES = [2, 3, SEO];
-function snowAt(s) { return raining(s) && (s === 3 && isNight() || rpg() && season().id === 'winter' && SNOW_STAGES.includes(s)); }
+const SNOW_STAGES = [2, 3, ORUM, SEO];
+function snowAt(s) { return raining(s) && (isHalla(s) && isNight() || rpg() && season().id === 'winter' && SNOW_STAGES.includes(s)); }
 function snowing() { return snowAt(S.stage); }
 // 키우기의 봄·가을: 우리 동네, 제주시·서귀포 중산간의 나무 잎 색이 바뀜 (5단계: 어두운 색 → 밝은 색)
 const SPRING_LEAF = ['#a8466f', '#c9608c', '#e283aa', '#f2a6c4', '#fbd0e1'];
@@ -815,7 +821,7 @@ function nightTick() {   // 밤이 시작되는 순간 한 번 알림
 function raining(s) { return S.rain.includes(s); }   // S.rain: 지금 비 오는 지역 목록 (키우기는 2곳, 나머지는 1곳)
 function rainHeals() { return S.job === 'umbrella' && !STAGES[S.stage].secret && raining(S.stage); }
 
-const COLD = [0, 0, 5, 10, 0, 0, 0, 0, 5, 0, 0, 0, 0];   // 30초당 추위 감소량 (비밀 스테이지는 날씨 영향 없음)
+const COLD = [0, 0, 5, 10, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 10];   // 15: 붉은오름은 한라산과 같음   // 30초당 추위 감소량 (비밀 스테이지는 날씨 영향 없음)
 const RAIN = 5;               // 30초당 비바람 감소량
 function rainMul() { return [JUNGMUN, NAMWON, SEONGSAN, SEOGWIPO].includes(S.stage) ? 2 : 1; }   // 중문 입구·남원읍·성산 일출봉·서귀포 시내는 비가 많이 와서 2배
 function rainDmg() { return RAIN * rainMul(); }
@@ -971,6 +977,7 @@ const WALLS = {
   3: [{ y0: 50, y1: 58, stairs: [32, 68] }, { y0: 73, y1: 81, stairs: [16, 82] }],
 };
 WALLS[SEO] = WALLS[2];   // 서귀포 중산간도 같은 돌담
+WALLS[ORUM] = WALLS[3];   // 붉은오름도 한라산과 같은 절벽
 const STAIR_HW = 5;       // 등산로 폭의 절반(x %)
 const WALL_GAP = 1.2;     // 등산로 앞·뛰어내린 자리와 벽 사이 간격(y %)
 // 키우기: 나무 표지판 (그림일 뿐, 자유롭게 지나감). y는 기둥 아래 끝, half는 판자 폭의 절반(px): [넓은 화면, 휴대전화]
@@ -1459,7 +1466,7 @@ function startGame(dongIdx) {
   S.danger = null;   // 비가 갑자기 왔을 때 탈출 유예 상태
 
   // 2~4스테이지: 5개씩
-  for (let s = 1; s < 4; s++) {
+  for (const s of rpg() ? [1, 2, 3, ORUM] : [1, 2, 3]) {   // 키우기: 붉은오름에도 한라산과 같은 수집물
     // 김녕 바닷가 수집물은 해안도로 위(와 바로 옆)에는 두지 않음
     // 중산간 돌담·한라산 절벽에도 두지 않음
     const pts = spread(5, 7, 93, 40, 90, [{ x: 50, y: 88 }], 13, s === 1 ? p => !nearRoad(p, 3) : p => offWalls(s, p.y) && !(s === 2 && rpg() && (Math.abs(p.x - MID_SHOP.x) < 12 && p.y < 58 || nearSign(2, p, 20))));
@@ -1626,7 +1633,7 @@ function hikeStairs(s, y0, y1, sd) {
 function artWalls(stage) {
   const out = WALLS[stage].map((w, k) => {
     const y0 = w.y0 * 7.2, y1 = w.y1 * 7.2, h = y1 - y0, sd = 2000 + stage * 500 + k * 200;
-    if (stage === 3) return w.stairs.map((s, i) => hikeStairs(s, y0, y1, k * 900 + i * 450)).join('');   // 주상절리 절벽은 drawHalla에서 그림
+    if (isHalla(stage)) return w.stairs.map((s, i) => hikeStairs(s, y0, y1, k * 900 + i * 450)).join('');   // 주상절리 절벽은 drawHalla에서 그림
     let g = `<rect x="-10" y="${y1 - 2}" width="1020" height="15" fill="#000" opacity=".2"/>`;   // 벽 아래로 지는 그늘
     {      // 둥근 현무암을 쌓은 돌담
       g += `<rect x="-10" y="${y0 + 3}" width="1020" height="${h - 3}" fill="#2c2e31"/>`;
@@ -3045,7 +3052,7 @@ function renderStage() {
   if (s === 0) scene.insertAdjacentHTML('beforeend', artSkyline());   // 도시 풍경 (하늘 앞, 땅 뒤)
   if (st.art) scene.insertAdjacentHTML('beforeend', { pasture: artPasture, country: artCountry, orchard: artOrchard, seogwipo: artSeogwipo, halla: artHalla, cabin: artCabin, undersea: artUndersea, deep: artDeep, shop: artShop, warehouse: artWarehouse, tunnel: artTunnel }[st.art]() + ([JUNGMUN, NAMWON, SEOGWIPO].includes(s) ? artCityLights() : ''));
 
-  if (s === 3) paintPics(drawHalla());
+  if (isHalla(s)) paintPics(drawHalla());
   if (s === SEOGWIPO) paintPics(drawFarHalla());
   if (WALLS[s]) scene.insertAdjacentHTML('beforeend', artWalls(s) + (isMid(s) ? artCityLights() : ''));   // 돌담·절벽과 계단 등산로 (중산간은 밤의 창문 불빛도)
 
@@ -3379,8 +3386,8 @@ function speedMul() {
     else if (S.job === 'hydro') m = 0.25;                  // 물이 찬 강: 물환경조사원은 천천히 건넘 (수영선수는 그대로)
   }
   if (inSea(x, y) && !seaFree()) m = 0.25;       // 바다 수영 감속: 수영선수·잠수복은 없음
-  if (S.job === 'climber' && (isMid(S.stage) || S.stage === 3 || S.stage === CABIN)) m *= 1.5;   // 등산가
-  if (S.bought.boots && (isMid(S.stage) || S.stage === 3 || S.stage === CABIN)) m *= BOOTS_MUL;   // 등산화: 등산가와 겹침
+  if (S.job === 'climber' && (isMid(S.stage) || isHalla(S.stage) || S.stage === CABIN)) m *= 1.5;   // 등산가
+  if (S.bought.boots && (isMid(S.stage) || isHalla(S.stage) || S.stage === CABIN)) m *= BOOTS_MUL;   // 등산화: 등산가와 겹침
   if (S.bought.bike && S.stage === 0) m *= BIKE_MUL;   // 자전거: 우리 동네에서만
   if (S.bought.shoes) m *= SHOES_MUL;   // 신발: 모든 지역에서, 다른 효과와 겹침
   return m;
@@ -3661,7 +3668,7 @@ function placeCoins(s) {
   const W = scene.clientWidth, H = scene.clientHeight, indoor = s === CABIN || s === SHOP || s === WARE;
   const box = indoor ? { x0: 20, x1: 92, y0: 68, y1: 92 } : s === 0 ? { x0: 4, x1: 96, y0: 44, y1: 90 }
     : s === DEEP ? { x0: 20, x1: 82, y0: 40, y1: 92 } : s === TUNNEL ? { x0: 14, x1: 86, y0: 52, y1: 90 } : { x0: 7, x1: 93, y0: 42, y1: 90 };   // 제주물류터널: 길 위
-  const blocked = p => s === 0 ? RIVERS.some(r => Math.abs(p.x - r) < RIVER_HW + 2) : isCoast(s) ? nearRoad(p, 3) : (isMid(s) || s === 3) && !offWalls(s, p.y);
+  const blocked = p => s === 0 ? RIVERS.some(r => Math.abs(p.x - r) < RIVER_HW + 2) : isCoast(s) ? nearRoad(p, 3) : (isMid(s) || isHalla(s)) && !offWalls(s, p.y);
   const things = [...S.stages[s].items, s === DEEP ? { x: 50, y: 50 } : s === SEA2 ? { x: 30, y: 80 } : ARRIVE[s] || { x: 50, y: 88 }];   // 도착 지점도 피함
   if (s === 0) things.push(S.coatItem);
   if (isMid(s)) things.push(CABIN_DOOR, ...(rpg() ? [MID_SHOP, MID_DOOR] : []));
@@ -4064,7 +4071,7 @@ function rainNames(list) { return list.map(s => `${STAGES[s].icon} ${stageName(s
 // 곧 비가 올 지역에 있으면 10초 전에 경고. 한라산(4스테이지)은 정상 날씨가 변덕스러워 예보하지 않음
 function rainWarning() {
   if (S.warned || S.rainT < RAIN_EVERY - RAIN_WARN) return;
-  if (!S.nextRain.includes(S.stage) || S.stage === 3) return;
+  if (!S.nextRain.includes(S.stage) || isHalla(S.stage)) return;
   S.warned = true;
   showBubble('☁️ 저기 먹구름 좀 봐요!', '곧 비바람이 몰려올 것 같아요.');
 }
@@ -4363,7 +4370,7 @@ function updateHud() {
   else if (S.stage === CABIN) setHTML($('#stageName'), `🛖 ${CABIN_NAMES[S.cabinFrom]}`);
   else if (S.stage === WARE) setHTML($('#stageName'), `📦 ${WARE_NAMES[S.wareFrom]}`);
   else if (S.stage === TUNNEL) setHTML($('#stageName'), '🚚 제주물류터널');
-  else setHTML($('#stageName'), `${st.icon} ${st.label || S.stage + 1}. ${stageName(S.stage)}` + (S.stage === 0 ? ` · ${DONGS[zoneOf(S.char.x)].name}` : ''));
+  else setHTML($('#stageName'), `${st.icon} ${stageLabel(S.stage)}. ${stageName(S.stage)}` + (S.stage === 0 ? ` · ${DONGS[zoneOf(S.char.x)].name}` : ''));
   if (STAGES[S.stage].secret) {   // 비밀 스테이지: 나가기만 가능 (빈손 패널티 없음)
     setHTML($('#prevBtn'), { [CABIN]: '◀ 오두막 나가기', [SEA2]: '◀ 바다 위로 나가기', [DEEP]: '◀ 위로 올라가기', [SHOP]: '◀ 상점 나가기', [WARE]: '◀ 사다리로 올라가기' }[S.stage]);
     const deepOpen = S.stage === SEA2 && S.talk >= TALKS_FOR_DEEP;   // 해녀와 5번 이야기하면 심해 협곡으로
@@ -4412,7 +4419,8 @@ const RPG_REGIONS = [
   { stage: 0, style: 'left:12%;top:2%;width:55%;height:23%' },
   { stage: 1, style: 'left:72%;top:10%;width:26%;height:15%' },
   { stage: 2, style: 'left:13%;top:28.5%;width:42%;height:11.5%' },
-  { stage: 3, style: 'left:13%;top:43%;width:42%;height:10.5%' },
+  { stage: 3, style: 'left:13%;top:43%;width:20.5%;height:10.5%' },     // 4-1 성판악
+  { stage: ORUM, style: 'left:34.5%;top:43%;width:20.5%;height:10.5%' },  // 4-2 붉은오름
   { stage: SEO, style: 'left:13%;top:56.5%;width:30%;height:14.5%' },
   { stage: NAMWON, style: 'left:45%;top:56.5%;width:26%;height:14.5%' },
   { stage: SEONGSAN, style: 'left:73%;top:56.5%;width:25%;height:14.5%' },
@@ -4429,7 +4437,7 @@ function renderMap() {
   map.innerHTML = `
     <svg viewBox="0 0 100 100" preserveAspectRatio="none">
       <g fill="none" stroke="#555" stroke-width="3" vector-effect="non-scaling-stroke">
-        ${(rpg() ? ['67,6 85,6 85,10', '85,25 85,26.8 28,26.8 28,28.5', '28,40 28,43', '28,53.5 28,56.5', '28,71 28,74', '28,84.5 28,87.5', '43,64 45,64', '71,64 73,64', '85.5,71 85.5,92.8 55,92.8', '55,34 67,34', '38,56.5 38,55 61,55 61,48 67,48']
+        ${(rpg() ? ['67,6 85,6 85,10', '85,25 85,26.8 28,26.8 28,28.5', '28,40 28,43', '33.5,48 34.5,48', '42,53.5 42,56.5', '28,71 28,74', '28,84.5 28,87.5', '43,64 45,64', '71,64 73,64', '85.5,71 85.5,92.8 55,92.8', '55,34 67,34', '38,56.5 38,55 61,55 61,48 67,48']
                  : ['67,17 85,17 85,24', '85,39 85,57.5 66,57.5', '50.5,65 50.5,80']).map(p => `<polyline points="${p}" vector-effect="non-scaling-stroke"/>`).join('')}
       </g>
     </svg>
@@ -4442,7 +4450,7 @@ function renderMap() {
     const box = document.createElement('div');
     box.className = 'region' + (cur ? ' current' : '') + (!cur && r.stage !== 0 ? ' clickable' : '');
     box.style.cssText = r.style;
-    box.innerHTML = `<div>${st.icon} ${st.label || r.stage + 1}. ${stageName(r.stage)}</div>` + (cur && r.stage !== 0 ? '<div class="here">📍 현재 위치</div>' : '');
+    box.innerHTML = `<div>${st.icon} ${stageLabel(r.stage)}. ${stageName(r.stage)}</div>` + (cur && r.stage !== 0 ? '<div class="here">📍 현재 위치</div>' : '');
     if (r.stage === 0) {
       const dongs = document.createElement('div'); dongs.className = 'dongs';
       DONGS.forEach((d, i) => {
@@ -4546,7 +4554,7 @@ function end(type, reason) {
     `${DIFF_NAME[S.diff]} · ${job().icon} ${job().name} · 출발: ${DONGS[S.startDong].name}<br>` +
     `남은 체력 ${S.hp}% · ${rpg() ? `⭐ 레벨 ${S.level}${isNative() ? ' 🧡 제주 토박이' : ''} · 여행 ${dayCount()}일째` : `남은 시간 ${fmt(S.remaining)}`} · 등산복 ${S.coat ? '🧥 찾음' : '못 찾음'}` +
     (S.raincoat ? (S.job === 'beekeeper' ? ' · ☔ 비옷(처음부터)' : ' · ☔ 비옷 찾음') : '') + '<br>' +
-    STAGES.slice(0, MAIN).map((st, i) => `${st.icon} ${count(i)}개`).join(' · ') + '<br><b>📖 나의 도감</b>';
+    (rpg() ? [0, 1, 2, 3, ORUM] : [0, 1, 2, 3]).map(i => `${STAGES[i].icon} ${count(i)}개`).join(' · ') + '<br><b>📖 나의 도감</b>';
   const got = S.stages.flatMap(s => s.items.filter(i => i.found));
   $('#endDogam').innerHTML = got.length ? got.map(i => `<span>${i.emoji} ${i.name}</span>`).join('') : '<span>아직 모은 게 없어요</span>';
   setTimeout(() => openModal('endModal'), type === 'win' ? 700 : 300);
