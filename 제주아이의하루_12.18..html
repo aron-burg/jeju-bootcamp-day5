@@ -49,6 +49,7 @@
   .level[hidden] { display:none; }
   .level small { display:block; font-size:10px; }
   .vinyl { filter:grayscale(1) brightness(1.9) drop-shadow(0 0 1px #4d6b80); opacity:.8; }   /* 비닐장갑: 하얗고 비치는 장갑 */
+  .gold { display:inline-block; filter:sepia(1) saturate(4) hue-rotate(-8deg) brightness(1.15) drop-shadow(0 0 4px #ffd75e); }   /* 탐나는 집게: 금빛으로 빛나는 집게 */
   .status-icons { font-size:20px; letter-spacing:2px; }
   .hp-float { position:absolute; left:0; top:24px; color:var(--danger); font-weight:800; font-size:14px;
               opacity:0; pointer-events:none; white-space:nowrap; z-index:10; }
@@ -1227,7 +1228,7 @@ function monsterInReach() {
 function attackMonster() {
   const m = canPlay() && monsterInReach();
   if (!m) return;
-  const d = Math.floor(rand(MON_HIT[0], MON_HIT[1] + 1));
+  const d = Math.floor(Math.floor(rand(MON_HIT[0], MON_HIT[1] + 1)) * monPower());   // 탐나는 집게: 1.5배 (소수점 버림)
   m.hp = Math.max(0, m.hp - d);
   m.el.querySelector('.mon-hp i').style.width = monHpBar(m) + '%';
   const f = document.createElement('div'); f.className = 'mon-float'; f.textContent = `-${d}%`;
@@ -1895,6 +1896,8 @@ function horseHTML(h) {
 
 // 서귀포 중산간: 말 3마리와 감귤나무 10그루 (모두 배경 그림이라 부딪히지 않음). x: 가운데, y: 밑동 (장면 기준 %)
 const SEO_HORSES = [0, 3, 4].map((k, i) => ({ ...HORSES[k], x: 34 + i * 14 }));
+// 키우기 모드의 제주시 중산간: 말 3마리 (다른 모드는 5마리)
+const JEJU_HORSES = [1, 2, 4].map((k, i) => ({ ...HORSES[k], x: 32 + i * 17 }));
 const TANGERINES = [[34, 57.5], [48, 57.5], [62, 57.5], [9, 82], [38, 82], [57, 82], [87, 82], [22, 97], [72, 97], [93, 97]];
 function tangerineHTML([x, y], k) { return `<div class="tangerine" style="left:${x}%;top:${y}%">${leafyTree(k + 20, FRUIT_COLOR.orange)}</div>`; }
 // 잎 뭉치를 어두운 것부터 밝은 것까지 겹쳐 그린 사실적인 나무. fruit: 열매 색 [열매, 테두리, 반짝임] (없으면 열매 없는 나무)
@@ -2584,7 +2587,100 @@ function artHalla() {
 }
 
 // 상점 안: 차양, 왼쪽 출입문, 상품 선반, 계산대
+// 고급 상점 안 (키우기 · 아라동): 샹들리에, 무늬 벽지, 금빛 몰딩, 대리석 바닥, 유리 진열장, 조명 받는 받침대, 대리석 계산대
+function artLuxShop() {
+  let floor = '', damask = '', crystals = '', sparkle = '';
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 11; c++)   // 바닥: 흑백 대리석 타일 (뒤로 갈수록 작아 보이게)
+    floor += `<rect x="${c * 96 - 28 + r * 0}" y="${462 + r * 52}" width="96" height="52" fill="url(#${(r + c) % 2 ? 'mWhite' : 'mBlack'})"/>`;
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 13; c++) {   // 벽지 무늬: 작은 금빛 다이아몬드와 점
+    const x = c * 80 + (r % 2) * 40 + 20, y = 96 + r * 72;
+    damask += `<path d="M${x} ${y - 14} L${x + 9} ${y} L${x} ${y + 14} L${x - 9} ${y} Z" fill="none" stroke="#c9a24a" stroke-width="1.4" opacity=".35"/><circle cx="${x}" cy="${y}" r="2.2" fill="#d8b25a" opacity=".4"/>`;
+  }
+  for (let i = 0; i < 13; i++) {   // 샹들리에 크리스털
+    const a = i / 12 * Math.PI, x = 500 - Math.cos(a) * 110, y = 86 + Math.sin(a) * 26;
+    crystals += `<line x1="${x.toFixed(1)}" y1="${(y - 18).toFixed(1)}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#e9d9a8" stroke-width="1"/><path d="M${x.toFixed(1)} ${y.toFixed(1)} l5 9 l-5 11 l-5 -11 Z" fill="#f4fbff" stroke="#b8d6ea" stroke-width=".8"/>`;
+  }
+  [[318, 300], [470, 190], [538, 214], [512, 150], [880, 352], [262, 150], [610, 120]].forEach(([x, y], i) => {   // 반짝임
+    const s = 6 + (i % 3) * 3;
+    sparkle += `<path d="M${x} ${y - s} L${x + s * .25} ${y - s * .25} L${x + s} ${y} L${x + s * .25} ${y + s * .25} L${x} ${y + s} L${x - s * .25} ${y + s * .25} L${x - s} ${y} L${x - s * .25} ${y - s * .25} Z" fill="#fff8d6" opacity=".9"/>`;
+  });
+  return `
+  <svg class="art" viewBox="0 0 1000 720" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="luxWall" x2="0" y2="1"><stop offset="0" stop-color="#3a0f1f"/><stop offset=".6" stop-color="#5b1a2e"/><stop offset="1" stop-color="#2c0a16"/></linearGradient>
+      <linearGradient id="luxGold" x2="0" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset=".45" stop-color="#d4a640"/><stop offset="1" stop-color="#8a6420"/></linearGradient>
+      <linearGradient id="luxGoldH"><stop offset="0" stop-color="#8a6420"/><stop offset=".5" stop-color="#ffe9a3"/><stop offset="1" stop-color="#8a6420"/></linearGradient>
+      <linearGradient id="mWhite" x2="1" y2="1"><stop offset="0" stop-color="#fbfaf6"/><stop offset=".55" stop-color="#e4e0d6"/><stop offset="1" stop-color="#f4f1ea"/></linearGradient>
+      <linearGradient id="mBlack" x2="1" y2="1"><stop offset="0" stop-color="#2a2a2e"/><stop offset=".5" stop-color="#151518"/><stop offset="1" stop-color="#34343a"/></linearGradient>
+      <linearGradient id="luxGlass" x2="0" y2="1"><stop offset="0" stop-color="#e8f6ff" stop-opacity=".55"/><stop offset="1" stop-color="#9cc8e4" stop-opacity=".25"/></linearGradient>
+      <linearGradient id="luxMarble" x2="1" y2="1"><stop offset="0" stop-color="#f7f3ea"/><stop offset=".4" stop-color="#e3dccd"/><stop offset=".7" stop-color="#f2ede2"/><stop offset="1" stop-color="#d8cfbd"/></linearGradient>
+      <linearGradient id="luxWood" x2="0" y2="1"><stop offset="0" stop-color="#5a2e18"/><stop offset="1" stop-color="#2e160a"/></linearGradient>
+      <linearGradient id="luxCurtain"><stop offset="0" stop-color="#4a0a14"/><stop offset=".3" stop-color="#9a1c2c"/><stop offset=".55" stop-color="#6a1020"/><stop offset=".8" stop-color="#a8243a"/><stop offset="1" stop-color="#4a0a14"/></linearGradient>
+      <radialGradient id="luxGlow"><stop offset="0" stop-color="#fff3c4" stop-opacity=".75"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></radialGradient>
+      <linearGradient id="luxBeam" x2="0" y2="1"><stop offset="0" stop-color="#fff6d0" stop-opacity=".55"/><stop offset="1" stop-color="#fff6d0" stop-opacity="0"/></linearGradient>
+      <linearGradient id="luxShine" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    </defs>
+    <!-- 벽과 벽지 무늬 -->
+    <rect width="1000" height="462" fill="url(#luxWall)"/>${damask}
+    <!-- 천장 몰딩 -->
+    <rect width="1000" height="44" fill="#1e0610"/><rect y="40" width="1000" height="10" fill="url(#luxGold)"/>
+    ${Array.from({ length: 25 }, (_, i) => `<rect x="${i * 40 + 6}" y="50" width="28" height="9" rx="2" fill="url(#luxGold)" opacity=".85"/>`).join('')}
+    <!-- 벽 아래 나무 징두리와 금빛 띠 -->
+    <rect y="372" width="1000" height="90" fill="url(#luxWood)"/>
+    ${[190, 395, 600].map(x => `<rect x="${x}" y="386" width="170" height="60" rx="4" fill="none" stroke="#c9a24a" stroke-width="2" opacity=".55"/>`).join('')}
+    <rect y="366" width="1000" height="8" fill="url(#luxGold)"/><rect y="456" width="1000" height="8" fill="url(#luxGold)"/>
+    <!-- 대리석 바닥과 비친 빛 -->
+    ${floor}
+    <ellipse cx="500" cy="560" rx="330" ry="60" fill="url(#luxGlow)" opacity=".55"/>
+    <rect y="462" width="1000" height="258" fill="url(#luxShine)" opacity=".5"/>
+    <!-- 붉은 커튼 (양쪽 위) -->
+    <path d="M0 50 H180 Q150 120 175 200 Q120 170 60 220 Q20 160 0 190 Z" fill="url(#luxCurtain)"/>
+    <path d="M1000 50 H820 Q850 120 825 200 Q880 170 940 220 Q980 160 1000 190 Z" fill="url(#luxCurtain)"/>
+    <path d="M0 50 H180 M820 50 H1000" stroke="url(#luxGoldH)" stroke-width="8"/>
+    <!-- 출입문 (왼쪽): 금테 두른 아치 유리문 -->
+    <path d="M34 458 V280 Q34 222 97 222 Q160 222 160 280 V458 Z" fill="url(#luxGold)"/>
+    <path d="M44 458 V284 Q44 234 97 234 Q150 234 150 284 V458 Z" fill="#2a120a"/>
+    <path d="M56 352 V288 Q56 248 97 248 Q138 248 138 288 V352 Z" fill="#bfe6ff" opacity=".85"/><path d="M97 248 V352 M56 300 H138" stroke="#d4a640" stroke-width="3"/>
+    <rect x="56" y="366" width="82" height="80" rx="3" fill="none" stroke="#c9a24a" stroke-width="2"/>
+    <circle cx="136" cy="390" r="6" fill="url(#luxGold)"/>
+    <!-- 왼쪽: 금빛 벽 선반과 유리 진열장 -->
+    <rect x="180" y="104" width="190" height="96" rx="6" fill="#2a0814" stroke="url(#luxGold)" stroke-width="4"/>
+    <rect x="186" y="186" width="178" height="12" rx="3" fill="url(#luxGold)"/>
+    <ellipse cx="275" cy="120" rx="80" ry="22" fill="url(#luxGlow)"/>
+    <rect x="182" y="300" width="186" height="66" rx="4" fill="url(#luxWood)" stroke="url(#luxGold)" stroke-width="3"/>
+    <rect x="186" y="232" width="178" height="70" fill="url(#luxGlass)" stroke="#e6f3fb" stroke-width="2"/>
+    <path d="M196 238 L226 296 M214 238 L238 280" stroke="#fff" stroke-width="3" opacity=".55"/>
+    <rect x="182" y="226" width="186" height="8" rx="2" fill="url(#luxGold)"/>
+    <rect x="190" y="366" width="12" height="96" fill="url(#luxGold)"/><rect x="348" y="366" width="12" height="96" fill="url(#luxGold)"/>
+    <!-- 가운데: 조명을 받는 대리석 받침대와 유리 덮개 (탐나는 집게) -->
+    <path d="M470 60 L560 60 L640 470 L360 470 Z" fill="url(#luxBeam)"/>
+    <ellipse cx="500" cy="232" rx="110" ry="60" fill="url(#luxGlow)"/>
+    <path d="M444 222 Q444 128 500 120 Q556 128 556 222 Z" fill="url(#luxGlass)" stroke="#f0f8ff" stroke-width="2.5"/>
+    <path d="M462 200 Q460 150 490 134" stroke="#fff" stroke-width="4" fill="none" opacity=".6"/>
+    <rect x="432" y="220" width="136" height="14" rx="4" fill="url(#luxGold)"/>
+    <path d="M452 234 H548 L536 430 H464 Z" fill="url(#luxMarble)" stroke="#bfb5a0" stroke-width="1.5"/>
+    <path d="M470 260 Q492 300 476 340 Q468 380 492 420 M520 250 Q508 296 528 336" stroke="#b8ad98" stroke-width="1.4" fill="none" opacity=".7"/>
+    <rect x="440" y="428" width="120" height="16" rx="4" fill="url(#luxGold)"/><rect x="430" y="442" width="140" height="18" rx="4" fill="url(#luxMarble)" stroke="#bfb5a0"/>
+    <!-- 샹들리에 -->
+    <line x1="500" y1="0" x2="500" y2="40" stroke="#d4a640" stroke-width="3"/>
+    <ellipse cx="500" cy="88" rx="190" ry="70" fill="url(#luxGlow)"/>
+    <path d="M390 66 Q500 104 610 66" stroke="url(#luxGoldH)" stroke-width="6" fill="none"/>
+    <path d="M420 50 Q500 80 580 50" stroke="url(#luxGoldH)" stroke-width="5" fill="none"/>
+    ${[400, 440, 480, 520, 560, 600].map(x => `<rect x="${x - 3}" y="${x === 400 || x === 600 ? 50 : 56}" width="6" height="14" fill="#fffbe8"/><ellipse cx="${x}" cy="${x === 400 || x === 600 ? 46 : 52}" rx="4" ry="7" fill="#ffd977"/>`).join('')}
+    ${crystals}
+    <!-- 오른쪽: 대리석 계산대와 금빛 금전등록기 -->
+    <rect x="600" y="236" width="320" height="120" rx="8" fill="#2a0814" stroke="url(#luxGold)" stroke-width="3" opacity=".9"/>
+    ${[640, 700, 760, 820, 880].map((x, i) => `<rect x="${x - 16}" y="${262 + (i % 2) * 6}" width="32" height="${54 - (i % 2) * 6}" rx="4" fill="${['#2f6b54', '#7a2a3a', '#c9a24a', '#30507a', '#8a5a86'][i]}" opacity=".85"/><rect x="${x - 12}" y="${266 + (i % 2) * 6}" width="6" height="${44 - (i % 2) * 6}" fill="#fff" opacity=".25"/>`).join('')}
+    <rect x="606" y="318" width="308" height="8" rx="2" fill="url(#luxGold)"/>
+    <rect x="586" y="392" width="378" height="70" rx="6" fill="url(#luxMarble)" stroke="#bfb5a0" stroke-width="2"/>
+    <rect x="574" y="380" width="402" height="16" rx="6" fill="url(#luxGold)"/>
+    <path d="M630 410 Q660 430 650 452 M760 404 Q740 430 770 456 M880 408 Q900 428 890 452" stroke="#b8ad98" stroke-width="1.4" fill="none" opacity=".7"/>
+    <rect x="874" y="336" width="66" height="46" rx="6" fill="url(#luxGold)" stroke="#8a6420" stroke-width="1.5"/><rect x="882" y="343" width="50" height="14" rx="2" fill="#1a3a2a"/><text x="907" y="354" font-size="10" text-anchor="middle" fill="#9effc0" font-family="monospace">VIP</text>
+    ${sparkle}
+  </svg>`;
+}
 function artShop() {
+  if (S.shopFrom === LUX) return artLuxShop();
   let tiles = '', goods = '';
   for (let i = 0; i < 60; i++) tiles += `<rect x="${(i % 12) * 84 - 4}" y="${460 + Math.floor(i / 12) * 54}" width="84" height="54" fill="${(i + Math.floor(i / 12)) % 2 ? '#e7d3b0' : '#d8bf95'}"/>`;
   if (!rpg()) for (let i = 0; i < 9; i++) goods += `<rect x="${585 + i * 40}" y="${148 - prand(i + 5000) * 16}" width="26" height="${32 + prand(i + 5000) * 16}" rx="4" fill="${['#e07a5f', '#3d9a8b', '#f2cc8f', '#6a8fc9'][i % 4]}"/>`;
@@ -2786,7 +2882,7 @@ function renderStage() {
     scene.appendChild(hn);
   }
 
-  if (s === 2) scene.insertAdjacentHTML('beforeend', HORSES.map((h, i) => horseHTML(rpg() ? { ...h, x: 28 + i * 10.5 } : h)).join(''));   // 중산간 말 5마리 (배경 그림). 키우기에서는 왼쪽 상점 자리를 비켜 섬
+  if (s === 2) scene.insertAdjacentHTML('beforeend', (rpg() ? JEJU_HORSES : HORSES).map(horseHTML).join(''));   // 중산간 말 (배경 그림). 키우기에서는 3마리가 왼쪽 상점 자리를 비켜 섬
 
   if (s === SEO) scene.insertAdjacentHTML('beforeend', SEO_HORSES.map(horseHTML).join('') + TANGERINES.map(tangerineHTML).join(''));
 
@@ -2825,8 +2921,8 @@ function renderStage() {
       el.onclick = e => { e.stopPropagation(); openShop(); };
       scene.appendChild(el);
     };
-    add('npc', '🧑‍🌾<span class="npc-name">상점 주인</span>', 74, 46);
-    shopGoods().forEach(g => add('goods', `${g.icon}<span class="npc-name">${g.short || g.name}</span>`, ...g.at));
+    add('npc', S.shopFrom === LUX ? '🤵<span class="npc-name">고급 상점 주인</span>' : '🧑‍🌾<span class="npc-name">상점 주인</span>', 74, 46);
+    shopGoods().forEach(g => add('goods', `${g.icon}<span class="npc-name">${g.short || g.name}</span>`, ...(S.shopFrom === LUX && g.luxAt || g.at)));   // luxAt: 고급 상점 안의 자리
     const hs = document.createElement('div'); hs.className = 'hotspot door'; hs.title = '밖으로 나가기';
     Object.assign(hs.style, { left: '3%', top: '31%', width: '13%', height: '33%' });
     hs.onclick = e => { e.stopPropagation(); if (!S.running || S.paused || S.inQuiz) return; setTarget(SHOP_IN.x, SHOP_IN.y, { action: exitShop }); };
@@ -3385,9 +3481,11 @@ const SHOP_ITEMS = [
   // 키우기 모드에만 있는 시계: 가방에서 눌러 봄
   { id: 'watch', rpgOnly: true, icon: '⏰', name: '시계', price: 4, at: [60, 34], desc: '화면 위쪽과 가방에서 시간을 볼 수 있어요', msg: '이제 화면 위쪽에 시간이 나와요. 🎒 가방에서 시계를 누르면 둥근 시계도 볼 수 있어요.' },
   // 키우기 모드의 집게: 아라동 고급 상점에만 있음 (luxOnly). 공격이 닿는 거리가 3배
-  { id: 'tongs', rpgOnly: true, lux: true, luxOnly: true, icon: '🥢', name: '집게', price: 20, at: [46, 19], desc: '몬스터를 공격할 수 있는 거리가 3배로 늘어나요', msg: '이제 멀리 있는 몬스터도 공격할 수 있어요! (공격 거리 3배)' },
+  { id: 'tongs', rpgOnly: true, lux: true, luxOnly: true, icon: '🥢', name: '집게', price: 20, at: [27.5, 36], not: 'tamna', desc: '몬스터를 공격할 수 있는 거리가 3배로 늘어나요. 탐나는 집게와 함께 못 가져요', msg: '이제 멀리 있는 몬스터도 공격할 수 있어요! (공격 거리 3배)' },
+  // 키우기 모드의 탐나는 집게: 고급 상점에만 있음. 공격 거리 5배, 공격력 1.5배. 집게와 함께 못 가짐
+  { id: 'tamna', rpgOnly: true, lux: true, luxOnly: true, icon: '<span class="gold">🥢</span>', name: '탐나는 집게', price: 60, at: [50, 23], not: 'tongs', desc: '공격 거리가 5배, 공격력이 1.5배로 늘어나요. 집게와 함께 못 가져요', msg: '이제 아주 멀리 있는 몬스터도 세게 공격할 수 있어요! (공격 거리 5배 · 공격력 1.5배)' },
   // 키우기 모드의 장갑: 서귀포 중산간 상점에 있고, 비닐장갑은 고급 상점에서도 팔아요 (lux). 둘 중 하나만, 하루에 한 번만 살 수 있음. guard: 몬스터에게 받는 피해에서 빼는 값(%)
-  { id: 'vinyl', rpgOnly: true, glove: true, lux: true, guard: 1, icon: '<span class="vinyl">🧤</span>', name: '비닐장갑', price: 10, back: 5, at: [26, 19], not: 'cotton', desc: '몬스터에게 받는 피해가 1% 줄어요. 면장갑과 함께 못 가져요', msg: '이제 몬스터에게 받는 피해가 1% 줄어요!' },
+  { id: 'vinyl', rpgOnly: true, glove: true, lux: true, guard: 1, icon: '<span class="vinyl">🧤</span>', name: '비닐장갑', price: 10, back: 5, at: [26, 19], luxAt: [27.5, 19], not: 'cotton', desc: '몬스터에게 받는 피해가 1% 줄어요. 면장갑과 함께 못 가져요', msg: '이제 몬스터에게 받는 피해가 1% 줄어요!' },
   { id: 'cotton', rpgOnly: true, glove: true, guard: 2, icon: '🧤', name: '면장갑', price: 24, back: 5, at: [46, 19], not: 'vinyl', desc: '몬스터에게 받는 피해가 2% 줄어요. 비닐장갑과 함께 못 가져요', msg: '이제 몬스터에게 받는 피해가 2% 줄어요!' },
   // 키우기 모드의 버스 카드: 지도로 이동할 때 1장씩 씀. 점수 없음. max: 가질 수 있는 개수 (S.food에 함께 셈)
   { id: 'bus', rpgOnly: true, max: 10, unit: '장', icon: '💳', name: '버스 카드', price: 3, at: [10, 22], desc: '지도로 이동할 때 1장을 쓰고 체력이 줄지 않아요' },
@@ -3403,7 +3501,8 @@ function shopGoods() {
 // 되팔 때 받는 코인: 키우기는 모든 상품이 산 값의 절반(소수점 버림), 다른 모드는 상품마다 정한 값
 function backOf(g) { return rpg() ? Math.floor(g.price / 2) : g.back || 0; }
 function canSell(g) { return rpg() || !!g.back; }   // 키우기에서는 모든 상품을 되팔 수 있음
-function monReach() { return MON_REACH * (S.bought.tongs ? 3 : 1); }   // 집게가 있으면 공격 거리 3배
+function monReach() { return MON_REACH * (S.bought.tamna ? 5 : S.bought.tongs ? 3 : 1); }   // 공격 거리: 집게 3배, 탐나는 집게 5배
+function monPower() { return S.bought.tamna ? 1.5 : 1; }                                    // 공격력: 탐나는 집게 1.5배
 function shopDay() { return Math.floor(S.clock / DAY_CYCLE); }                          // 낮이 시작될 때 바뀌는 날짜
 function gloveWait(g) { return !!g.glove && S.gloveDay === shopDay(); }                // 오늘 이미 장갑을 샀는지
 function monGuard() { return SHOP_ITEMS.reduce((n, g) => n + (g.guard && S.bought[g.id] ? g.guard : 0), 0); }
