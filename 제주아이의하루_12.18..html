@@ -3911,6 +3911,9 @@ function seasonNo() { return Math.floor(dayIndex() / SEASON_DAYS); }   // 몇 �
 function glassWait(g) { return !!g.perSeason && (season().id === 'summer' || S.glassSeason === seasonNo()); }   // 모래시계: 여름이거나 이번 계절에 이미 삼
 function canBuy(g) { return !S.bought[g.id] && !glassWait(g) && (rpg() || !S.sold[g.id]) && !S.bought[g.not] && !gloveWait(g) && S.coins >= buyPrice(g) && !(g.max && foodCount(g) >= g.max); }
 function foodCount(g) { return S.food[g.id] || 0; }
+// 키우기: 음식은 한 번에 5개씩도 살 수 있음 (값은 1개 값의 5배). 이미 26개 이상이면 5개를 더 담을 수 없어서 못 씀
+const BULK = 5;
+function canBuyBulk(g) { return rpg() && !!g.food && canBuy(g) && foodCount(g) <= FOOD_MAX - BULK && S.coins >= buyPrice(g) * BULK; }
 function renderShop() {
   $('#shopCoins').innerHTML = `가진 코인 ${COIN_SVG} <b>${S.coins}개</b> <br><small>${S.shopFrom === SEO ? `장갑은 하루에 한 번만 살 수 있어요 · 음식은 품목마다 ${FOOD_MAX}개까지` : S.shopFrom === LUX ? '장갑은 하루에 한 번만 살 수 있어요 · 모래시계는 한 계절에 1개(여름 제외), 2개까지' : rpg() ? `음식은 품목마다 ${FOOD_MAX}개까지` : '되판 상품은 다시 살 수 없어요 (자전거는 가능)'}${rpg() ? '<br>음식을 뺀 모든 상품은 연동 비밀 상점 가격의 절반(소수점 버림)에 되팔 수 있고, 되판 상품도 다시 살 수 있어요' + (isMid(S.shopFrom) ? '<br>🚚 중산간은 물류비 때문에 연동 비밀 상점보다 상품마다 2~3코인 비싸요 (매일 낮에 새로 정해지고, 쌓이지 않아요)' : '') : ''}</small>`;
   const list = $('#shopList'); list.innerHTML = '';
@@ -3929,7 +3932,14 @@ function renderShop() {
       b.disabled = !canBuy(g);
       b.onclick = () => buy(g);
     }
-    if (g.max && canSell(g)) {   // 음식·버스 카드: 사기와 팔기를 나란히
+    if (g.food && rpg()) {   // 키우기 음식: 1개 사기와 5개 사기를 나란히
+      const box = document.createElement('div'), b5 = document.createElement('button'); box.className = 'pair';
+      b5.className = 'btn-primary';
+      b5.textContent = foodCount(g) > FOOD_MAX - BULK ? `${BULK}개는 못 담아요` : S.coins < buyPrice(g) * BULK ? `${buyPrice(g) * BULK - S.coins}코인 부족` : `${BULK}개 구매 · ${buyPrice(g) * BULK}코인`;
+      b5.disabled = !canBuyBulk(g);
+      b5.onclick = () => buy(g, BULK);
+      box.append(b, b5); row.appendChild(box);
+    } else if (g.max && canSell(g)) {   // 음식·버스 카드: 사기와 팔기를 나란히
       const box = document.createElement('div'), s = document.createElement('button'); box.className = 'pair';
       s.className = 'btn-teal'; s.textContent = `팔기 +${backOf(g)}`; s.disabled = !foodCount(g);
       s.onclick = () => sellFood(g);
@@ -3938,14 +3948,14 @@ function renderShop() {
     list.appendChild(row);
   });
 }
-function buy(g) {
-  if (!S.running || S.stage !== SHOP || !canBuy(g)) return;
-  S.coins -= buyPrice(g); sellAsk = null;
+function buy(g, n = 1) {
+  if (!S.running || S.stage !== SHOP || !(n === 1 ? canBuy(g) : n === BULK && canBuyBulk(g))) return;
+  S.coins -= buyPrice(g) * n; sellAsk = null;
   if (g.max) {
-    S.food[g.id] = foodCount(g) + 1;
+    S.food[g.id] = foodCount(g) + n;
     if (g.perSeason) S.glassSeason = seasonNo();
     renderShop(); updateHud();
-    showBubble(`${g.icon} ${g.name}${endsWithBatchim(g.name) ? "을" : "를"} 샀다!`, `가방에 ${foodCount(g)}${g.unit} 있어요. ` + (g.food ? '🎒 가방에서 먹을 수 있어요.' : g.perSeason ? '체력이 0%가 되거나 급류·파도에 휩쓸리면 저절로 써요.' : '지도로 이동할 때 저절로 써요.'));
+    showBubble(`${g.icon} ${g.name}${endsWithBatchim(g.name) ? "을" : "를"} 샀다!${n > 1 ? ` (${n}개)` : ''}`,`가방에 ${foodCount(g)}${g.unit} 있어요. ` + (g.food ? '🎒 가방에서 먹을 수 있어요.' : g.perSeason ? '체력이 0%가 되거나 급류·파도에 휩쓸리면 저절로 써요.' : '지도로 이동할 때 저절로 써요.'));
     return;
   }
   S.bought[g.id] = true;
@@ -5099,6 +5109,8 @@ const I18N_EN = [
   ['가득 참', 'Full'],
   ['{0}코인 부족', '{0} coins short'],
   ['구매', 'Buy'],
+  ['{0}개 구매 · {1}코인', 'Buy {0} · {1} coins'],
+  ['{0}개는 못 담아요', 'No room for {0}'],
   ['{0} {1}{2} 샀다!', '{0} {1}{2} bought!'],
   ['가방에 {0}{1} 있어요. ', 'You have {0}{1} in your bag. '],
   ['🎒 가방에서 먹을 수 있어요.', '🎒 You can eat it from your bag.'],
