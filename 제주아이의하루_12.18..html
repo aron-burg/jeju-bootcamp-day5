@@ -5351,13 +5351,13 @@ const I18N_EN = [
    기본은 한국어이고, 언어는 저장하지 않아서 새로고침하면 늘 한국어로 시작함.
    게임 코드는 한국어 그대로 두고, 화면에 글자를 쓰는 순간(innerHTML·textContent·새 글자 노드·title 등)에 영어로 바꿔 보여 줌.
    I18N_EN: [한국어, 영어] 짝. {0}, {1}… 은 코드가 채우는 값(숫자·이름·HTML)이라 그 자리를 그대로 옮김 */
-const I18N = { lang: 'ko', rules: null, cache: new Map(), title: document.title, keep: new Set(), text: new WeakMap(), attrs: new WeakMap(), blocks: {} };
+const I18N = { lang: 'ko', rules: null, cache: new Map(), title: document.title, keep: new Set(), text: new WeakMap(), attrs: new WeakMap(), wrote: new WeakMap(), blocks: {} };
 const I18N_HAN = /[가-힣]/;   // 키 안내의 (ㅋ) 같은 낱자는 그대로 둠
 const I18N_ATTRS = ['title', 'alt', 'aria-label', 'placeholder'];
 // 영어 단어 바로 뒤에 남은 한국어 조사 (예: "Fallen Leaf을" → "Fallen Leaf")
 const I18N_PARTICLE = /(?<=[A-Za-z0-9)\]%>'"])(?:을|를|이|가|은|는|과|와|으로|로|에서|에게|에|의|도|만|이에요|예요|이야|야|이랑|랑|이나|나|아|이)(?=$|[\s.,!?:;)<\]'"…~·])/g;
 // 표에 없거나 다른 문장 속에 끼어 남는 낱말들
-I18N_EN.push(['추워요', "It's cold"], ['사다리', 'Ladder'], ['중문', 'Jungmun'], ['서귀포', 'Seogwipo'], ['제주시', 'Jeju-si']);
+I18N_EN.push(['제주시 물류창고로 가기', 'Go to the Jeju-si Warehouse'], ['서귀포 물류창고로 가기', 'Go to the Seogwipo Warehouse'], ['추워요', "It's cold"], ['사다리', 'Ladder'], ['중문', 'Jungmun'], ['서귀포', 'Seogwipo'], ['제주시', 'Jeju-si']);
 function i18nRules() {
   if (I18N.rules) return I18N.rules;
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), rules = [];
@@ -5417,13 +5417,15 @@ function i18nNode(root) {
     if (n.nodeType === 3) {
       if (!I18N_HAN.test(n.data) || i18nSkip(n)) return;
       if (!I18N.text.has(n)) I18N.text.set(n, n.data);
-      const v = tr(n.data); if (v !== n.data) n.data = v;
+      if (I18N.wrote.get(n) === n.data) return;   // 번역기가 방금 쓴 글자는 다시 번역하지 않음(끝없이 도는 것 방지)
+      const v = tr(n.data); if (v !== n.data) { n.data = v; I18N.wrote.set(n, v); }
     } else if (n.nodeType === 1) {
       for (const a of I18N_ATTRS) {
         const v = n.getAttribute(a);
         if (!v || !I18N_HAN.test(v)) continue;
         const o = I18N.attrs.get(n) || {}; if (!(a in o)) o[a] = v; I18N.attrs.set(n, o);
-        n.setAttribute(a, tr(v));
+        const w = I18N.wrote.get(n) || {}; if (w[a] === v) continue;   // 번역기가 쓴 값은 다시 번역하지 않음
+        const t = tr(v); if (t !== v) { w[a] = t; I18N.wrote.set(n, w); n.setAttribute(a, t); }   // 같은 값을 다시 쓰면 감시가 또 불려 끝없이 돌므로, 바뀔 때만 씀
       }
     }
   };
