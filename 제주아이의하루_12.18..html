@@ -895,12 +895,13 @@ function nearRoad(p, m) {   // 도로(위아래 m% 여유)나 신호등 상자 �
 
 // 이번 걸음(이전 위치 → 지금 위치)이 도로를 지났다면 규칙 검사
 // 키우기: 걸어서 무단횡단하면 두 번까지는 경고(-1,000점씩)만 하고, 세 번째에 패배. 자전거 신호 위반은 한 번에 패배(-3,000점)
-const JAY_MAX = 3;
+const JAY_MAX = 3, JAY_WAIT = 5;   // JAY_WAIT: 경고 뒤 다시 세지 않는 시간(초, 게임 시간이라 가방을 보는 동안에는 흐르지 않음)
 const JAY_WARN = [['🚸 조심! 차가 오는지 확인하고 횡단보도로만 다녀요', '무단횡단 -1,000점'], ['🚸 마지막이예요! 교통수칙을 지킵시다.', '무단횡단 -1,000점 · 한 번 더 무단횡단하면 게임이 끝나요']];
 function checkCrossing(px, py) {
   if (!isCoast(S.stage) || !S.running) return;
   const cx = S.char.x, cy = S.char.y, lo = Math.min(py, cy), hi = Math.max(py, cy);
-  if (S.jayGrace) {   // 경고를 받은 뒤 도로를 벗어날 때까지는 다시 세지 않음 (한 번 건너는 동안 여러 번 감점되지 않게)
+  if (S.clock < S.jayUntil) return;   // 경고를 받은 뒤 5초 동안은 도로나 빨간불 횡단보도를 밟아도 감점·경고 없음
+  if (S.jayGrace) {   // 5초가 지나도 도로를 벗어날 때까지는 다시 세지 않음 (한 번 건너는 동안 여러 번 감점되지 않게)
     if (roads().some(r => cy >= r.y0 && cy <= r.y1)) return;
     S.jayGrace = false;
   }
@@ -924,7 +925,7 @@ function checkCrossing(px, py) {
       S.target = null; S.pending = null;
       if (rpg()) {
         S.jaywalks++;   // 점수에서 한 번에 -1,000점씩
-        if (S.jaywalks < JAY_MAX) { S.jayGrace = true; showBubble(...JAY_WARN[S.jaywalks - 1]); return; }
+        if (S.jaywalks < JAY_MAX) { S.jayGrace = true; S.jayUntil = S.clock + JAY_WAIT; showBubble(...JAY_WARN[S.jaywalks - 1]); return; }
       }
       showBubble('🚸 무단횡단은 NO NO!', '교통안전을 준수해주세요.');
       end('lose', 'jaywalk');
@@ -1415,7 +1416,7 @@ function startGame(dongIdx) {
     cheated: false,                // V키 두 번으로 건너뛰었는지 (점수 0점)
     bees: null,                    // 나무 둘레를 날고 있는 벌떼
     nightWarned: false,            // 밤(추위 2배) 알림을 했는지
-    jaywalks: 0, jayGrace: false,  // 키우기: 걸어서 한 무단횡단 횟수, 경고 뒤 도로를 벗어날 때까지 다시 세지 않음
+    jaywalks: 0, jayGrace: false, jayUntil: -1,  // 키우기: 걸어서 한 무단횡단 횟수, 경고 뒤 도로를 벗어날 때까지 다시 세지 않음
     priceSeed: Math.floor(Math.random() * 1e5),   // 키우기: 중산간 상점의 날마다 바뀌는 물류비를 게임마다 다르게
     sigT: rand(0, GREEN + RED),   // 보행자 신호는 무작위 시점부터 시작
   });
