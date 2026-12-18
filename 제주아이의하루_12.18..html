@@ -3566,7 +3566,8 @@ function shopGoods() {
 function priceOf(g) { return g.price * (rpg() && g.rpgMul || 1); }   // 키우기: rpgMul이 있는 상품은 그만큼 비쌈
 function backOf(g) { return rpg() ? Math.floor(priceOf(g) / 2) : g.back || 0; }
 function canSell(g) { return !g.food && (rpg() || !!g.back); }   // 음식은 팔 수 없음. 키우기에서는 그 밖의 모든 상품을 되팔 수 있음
-// 키우기: 제주시·서귀포 중산간 상점은 물류비 때문에 매일 낮이 시작될 때 상품마다 2코인 또는 3코인 비싸짐 (되파는 값은 기준 가격으로 계산)
+// 키우기: 제주시·서귀포 중산간 상점은 물류비 때문에 연동 비밀 상점 가격(기준 가격)보다 상품마다 2코인 또는 3코인 비쌈
+// 매일 낮이 시작될 때 날짜로 새로 정할 뿐 전날 값에 더하지 않으므로 누적되지 않음 (예: 신발 18코인 → 늘 20~21코인). 되파는 값은 기준 가격으로 계산
 function markup(g) {
   if (!rpg() || !isMid(S.shopFrom)) return 0;
   return prand(dayIndex() * 131 + S.shopFrom * 17 + SHOP_ITEMS.indexOf(g) * 7 + S.priceSeed) < .5 ? 2 : 3;
@@ -3654,7 +3655,7 @@ let sellAsk = null;   // '팔기'를 한 번 눌러 확인을 기다리는 상�
 function canBuy(g) { return !S.bought[g.id] && (rpg() || !S.sold[g.id]) && !S.bought[g.not] && !gloveWait(g) && S.coins >= buyPrice(g) && !(g.max && foodCount(g) >= g.max); }
 function foodCount(g) { return S.food[g.id] || 0; }
 function renderShop() {
-  $('#shopCoins').innerHTML = `가진 코인 ${COIN_SVG} <b>${S.coins}개</b> <br><small>${S.shopFrom === SEO ? `장갑은 하루에 한 번만 살 수 있어요 · 음식은 품목마다 ${FOOD_MAX}개까지` : S.shopFrom === LUX ? '장갑은 하루에 한 번만 살 수 있어요' : rpg() ? `음식은 품목마다 ${FOOD_MAX}개까지` : '되판 상품은 다시 살 수 없어요 (자전거는 가능)'}${rpg() ? '<br>음식을 뺀 모든 상품은 연동 비밀 상점 가격의 절반(소수점 버림)에 되팔 수 있고, 되판 상품도 다시 살 수 있어요' + (isMid(S.shopFrom) ? '<br>🚚 중산간은 물류비 때문에 매일 낮마다 상품 값이 2~3코인 올라요' : '') : ''}</small>`;
+  $('#shopCoins').innerHTML = `가진 코인 ${COIN_SVG} <b>${S.coins}개</b> <br><small>${S.shopFrom === SEO ? `장갑은 하루에 한 번만 살 수 있어요 · 음식은 품목마다 ${FOOD_MAX}개까지` : S.shopFrom === LUX ? '장갑은 하루에 한 번만 살 수 있어요' : rpg() ? `음식은 품목마다 ${FOOD_MAX}개까지` : '되판 상품은 다시 살 수 없어요 (자전거는 가능)'}${rpg() ? '<br>음식을 뺀 모든 상품은 연동 비밀 상점 가격의 절반(소수점 버림)에 되팔 수 있고, 되판 상품도 다시 살 수 있어요' + (isMid(S.shopFrom) ? '<br>🚚 중산간은 물류비 때문에 연동 비밀 상점보다 상품마다 2~3코인 비싸요 (매일 낮에 새로 정해지고, 쌓이지 않아요)' : '') : ''}</small>`;
   const list = $('#shopList'); list.innerHTML = '';
   shopGoods().forEach(g => {
     const row = document.createElement('div'); row.className = 'shop-row';
